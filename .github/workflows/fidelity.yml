@@ -1,0 +1,65 @@
+# Renders today's French PPTX to PDF with LibreOffice on macOS (which has the
+# deck's fonts: Arial, Georgia, Menlo) and compares every page with the French
+# PDF exported from PowerPoint for Mac. The report (per-page scores, fonts,
+# side-by-side images and a contact sheet) is uploaded as the "fidelity"
+# artifact. See presentation/FIDELITY.md for the method and the threshold.
+name: Fidelity
+
+on:
+  pull_request:
+    paths:
+      - "presentation/**"
+      - "scripts/**"
+      - ".github/workflows/fidelity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DECK: presentation/resoudre-des-problemes-avec-un-agent-ia-evans-castonguay
+  THRESHOLD: ""
+
+jobs:
+  fidelity:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r scripts/requirements.txt
+      - name: Test the comparison script
+        run: python -m unittest discover -v scripts/tests
+      - name: Install LibreOffice
+        run: |
+          brew install --cask libreoffice
+          /Applications/LibreOffice.app/Contents/MacOS/soffice --version
+      - name: Check the deck's fonts are installed
+        run: |
+          for f in /System/Library/Fonts/Supplemental/Arial.ttf \
+                   /System/Library/Fonts/Supplemental/Georgia.ttf \
+                   /System/Library/Fonts/Menlo.ttc; do
+            ls -l "$f"
+          done
+          ls /System/Library/Fonts /System/Library/Fonts/Supplemental /Library/Fonts | grep -i calibri || echo "Calibri: not installed"
+      - name: Render the PPTX with LibreOffice
+        run: |
+          mkdir -p rendered
+          /Applications/LibreOffice.app/Contents/MacOS/soffice --headless \
+            --convert-to pdf --outdir rendered "$DECK.pptx"
+          ls -l rendered
+      - name: Compare with the PowerPoint PDF
+        run: |
+          python scripts/compare-pdfs.py "$DECK.pdf" "rendered/$(basename "$DECK").pdf" fidelity \
+            ${THRESHOLD:+--threshold "$THRESHOLD"}
+      - if: always()
+        name: Write the summary
+        run: |
+          [ -f fidelity/report.md ] && cat fidelity/report.md >> "$GITHUB_STEP_SUMMARY"
+          cp rendered/*.pdf fidelity/ 2>/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fidelity
+          path: fidelity/
