@@ -106,14 +106,28 @@ def pictures(path):
         return {Path(n).name for n in zf.namelist() if n.startswith("ppt/media/")}
 
 
-def write_deck(src, dst, rewrite, pictures=None):
+def last_slide_pictures(path):
+    """The last slide's pictures in shape order, as (picture name, bytes)."""
+    with zipfile.ZipFile(path) as zf:
+        slide = [part for location, part in text_parts(zf) if not location.endswith("notes")][-1]
+        rels = _rels(zf, slide)
+        out = []
+        for blip in etree.fromstring(zf.read(slide)).iter(f"{{{A}}}blip"):
+            target = rels.get(blip.get(f"{{{R}}}embed"), (None, None))[1]
+            if target and target.startswith("ppt/media/"):
+                out.append((Path(target).name, zf.read(target)))
+        return out
+
+
+def write_deck(src, dst, rewrite=None, pictures=None):
     """Copy a PPTX, passing each slide and notes part's XML root through rewrite(location, root).
 
     pictures maps a picture name (see pictures()) to the bytes that replace it.
+    Without rewrite, every part but those pictures is copied byte for byte.
     """
     pictures = pictures or {}
     with zipfile.ZipFile(src) as zin:
-        parts = dict((part, location) for location, part in text_parts(zin))
+        parts = dict((part, location) for location, part in text_parts(zin)) if rewrite else {}
         with zipfile.ZipFile(dst, "w") as zout:
             for info in zin.infolist():
                 data = zin.read(info)

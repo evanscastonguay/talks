@@ -1,4 +1,6 @@
 """The Deck build, tested at its entry point: talk folder + language -> output folder."""
+import zipfile
+
 import pytest
 from conftest import PRESENTED_FR, deck_text
 from pptx import Presentation
@@ -6,11 +8,19 @@ from pptx import Presentation
 import build
 
 
-def test_english_build_is_the_english_source(talk, tmp_path):
+def zip_parts(path):
+    with zipfile.ZipFile(path) as zf:
+        return {name: zf.read(name) for name in zf.namelist()}
+
+
+def test_english_build_is_the_english_source_but_for_one_picture(talk, tmp_path):
     out = build.build(talk, "en", tmp_path / "out")
 
     assert out.name == "talk.pptx"
-    assert out.read_bytes() == (talk / "deck.pptx").read_bytes()
+    built, source = zip_parts(out), zip_parts(talk / "deck.pptx")
+    assert built.keys() == source.keys()
+    changed = [name for name in built if built[name] != source[name]]
+    assert len(changed) == 1 and changed[0].startswith("ppt/media/")  # the Attendee page QR code
 
 
 def test_french_build_has_the_text_of_the_presented_french_deck(talk, tmp_path):
