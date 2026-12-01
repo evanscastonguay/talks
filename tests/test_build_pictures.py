@@ -4,6 +4,7 @@ import shutil
 import pytest
 from conftest import PRESENTED_FR
 from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 
 import build
 
@@ -19,7 +20,7 @@ def pictures(deck):
     which every build generates (see test_build_qr.py).
     """
     found = {
-        number: [shape.image.blob for shape in slide.shapes if shape.shape_type == 13]
+        number: [shape.image.blob for shape in slide.shapes if shape.shape_type == MSO_SHAPE_TYPE.PICTURE]
         for number, slide in enumerate(Presentation(deck).slides, 1)
     }
     found[len(found)] = found[len(found)][1:]

@@ -5,9 +5,9 @@
 # landing page presentation/ to the French one. The other pages (talk.md,
 # training/) go through the same Jekyll build GitHub Pages used before. The
 # build fails when a language lacks an output, a page links to a file of the
-# site that does not exist, or a Markdown doc links to a file that the
-# repository, the site or the release does not have. Pull requests build and
-# check without deploying.
+# site that does not exist, a link from the pages to another site is not
+# live, or a Markdown doc links to a file that the repository, the site or the
+# release does not have. Pull requests build and check without deploying.
 name: Pages
 
 on:
@@ -40,6 +40,8 @@ jobs:
         run: python scripts/publish.py check "$RUNNER_TEMP/pages"
       - name: Check every link of the docs (repository, site and release files)
         run: python scripts/check_docs.py "$RUNNER_TEMP/pages"
+      - name: Check every link from the pages to another site is live
+        run: python scripts/check_links.py "$RUNNER_TEMP/pages"
       # Sources and test fixtures (including the French deck as presented)
       # are not published; the talks folder is kept aside for the last check.
       - name: Put the built pages in the site, without sources and tests

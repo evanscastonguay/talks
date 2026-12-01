@@ -7,7 +7,7 @@ Markdown links must point at:
 
 - a file or folder of the repository, for a relative link;
 - a file of the built site (from publish.py build), for a link under the site
-  address https://evanscastonguay.github.io/talks/;
+  address (see publish.site_address), https://evanscastonguay.github.io/talks/;
 - a file every release has (see release.py), for a link to
   https://github.com/evanscastonguay/talks/releases/latest/download/<name>.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import unquote, urldefrag, urlparse
 
 import build
-from publish import SITE, talks
+from publish import site_address, talks
 from release import RELEASES, asset_names
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,7 +49,7 @@ def in_site(site, path):
 
 def broken_links(site, repo=ROOT):
     site, repo = Path(site), Path(repo)
-    assets = released(repo / "talks")
+    assets, address = released(repo / "talks"), site_address(repo / "talks")
     problems = []
     for doc in docs(repo):
         for link in LINK.findall(doc.read_text()):
@@ -58,8 +58,8 @@ def broken_links(site, repo=ROOT):
                 continue
             if target.startswith(DOWNLOAD):
                 ok = target[len(DOWNLOAD):] in assets
-            elif target.startswith(SITE) or target + "/" == SITE:
-                ok = in_site(site, unquote(target[len(SITE):]))
+            elif target.startswith(address) or target + "/" == address:
+                ok = in_site(site, unquote(target[len(address):]))
             elif urlparse(target).scheme or target.startswith("//"):
                 continue
             else:

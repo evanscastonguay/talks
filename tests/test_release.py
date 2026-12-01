@@ -114,3 +114,26 @@ def test_only_main_publishes_and_pull_requests_build_the_assets():
     assert any("scripts/release.py build" in step.get("run", "") for step in steps[:-1])
     assert publish["name"] == "Publish the release"
     assert publish["if"].startswith("github.ref == 'refs/heads/main' && (github.event_name == 'push' ")
+
+
+def test_the_release_notes_name_each_languages_attendee_page_from_its_addresses(tmp_path):
+    talk = tmp_path / "talks" / TALK
+    talk.mkdir(parents=True)
+    (talk / "attendee-pages.json").write_text(
+        '{"en": "https://example.org/en/", "fr": "https://example.org/fr/", "de": "https://example.org/de/"}'
+    )
+
+    result = release("notes", "0123456789abcdef", "--talks", tmp_path / "talks")
+
+    assert result.returncode == 0, result.stderr
+    assert "0123456" in result.stdout and "01234567" not in result.stdout
+    for lang in ("en", "fr", "de"):
+        assert f"`{TALK}-{lang}.pdf`" in result.stdout
+        assert f"https://example.org/{lang}/" in result.stdout
+
+
+def test_the_published_release_takes_its_notes_from_the_script():
+    publish = workflow()["jobs"]["release"]["steps"][-1]["run"]
+
+    assert "scripts/release.py notes" in publish and "--notes-file" in publish
+    assert "evanscastonguay.github.io" not in WORKFLOW.read_text()

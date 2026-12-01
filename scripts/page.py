@@ -14,6 +14,9 @@ from pathlib import Path
 
 import jinja2
 from pptx import Presentation
+from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+import deck_text
 
 QUOTES = " \u00a0\u202f“”«»\""
 STEP_NUMBERS = {"1", "2", "3", "4", "5", "6"}
@@ -31,7 +34,7 @@ class MissingPageTranslations(Exception):
 
 def _texts(shapes):
     for shape in shapes:
-        if shape.shape_type == 6:  # group
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
             yield from _texts(shape.shapes)
         elif shape.has_text_frame and shape.text_frame.text.strip():
             yield shape.text_frame.text.replace("\x0b", " ").strip()
@@ -93,7 +96,7 @@ def translations(talk, lang):
     if lang == "en":
         return {key: key for key in keys}
     file = talk / "translations" / lang / "page.json"
-    entries = json.loads(file.read_text()) if file.exists() else {}
+    entries = deck_text.read_translations(file)
     missing = [key for key in keys if not isinstance(entries.get(key), str)]
     if missing:
         raise MissingPageTranslations(file, missing)

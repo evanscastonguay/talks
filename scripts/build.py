@@ -51,6 +51,9 @@ import page
 
 # Today's QR code style: navy on white, error level M, 24 px modules, 4-module border.
 QR_STYLE = {"scale": 24, "border": 4, "dark": "#10233F", "light": "#FFFFFF"}
+# Part of every full PDF's fingerprint. Bump it with any change to how the
+# PPTX is built (this file, deck_text.py, QR_STYLE), so every committed PDF
+# goes stale and is exported again (see TRANSLATING.md, "The PDFs").
 FINGERPRINT_VERSION = "1"
 FINGERPRINT_PREFIX = "sources-sha256:"
 
@@ -73,29 +76,37 @@ class UnknownPictures(Exception):
         )
 
 
-def replacement_pictures(talk, lang):
-    """{picture name: bytes} for one language, from translations/<language>/pictures/."""
-    folder = talk / "translations" / lang / "pictures"
+def picture_files(talk, lang):
+    """{picture name: bytes} in translations/<language>/pictures/, by name; {} without that folder."""
+    folder = Path(talk) / "translations" / lang / "pictures"
     if not folder.is_dir():
         return {}
-    replacements = {
-        f.name: f.read_bytes() for f in sorted(folder.iterdir()) if not f.name.startswith(".")
-    }
+    return {f.name: f.read_bytes() for f in sorted(folder.iterdir()) if not f.name.startswith(".")}
+
+
+def replacement_pictures(talk, lang):
+    """{picture name: bytes} for one language, each checked against the Deck source's pictures."""
+    replacements = picture_files(talk, lang)
     known = deck_text.pictures(talk / "deck.pptx")
     unknown = [name for name in replacements if name not in known]
     if unknown:
-        raise UnknownPictures(folder, unknown, known)
+        raise UnknownPictures(talk / "translations" / lang / "pictures", unknown, known)
     return replacements
+
+
+def attendee_pages(talk):
+    """{language: Attendee page address} for every language of a talk, English first."""
+    return json.loads((Path(talk) / "attendee-pages.json").read_text())
 
 
 def languages(talk):
     """Every language of a talk, English first, from attendee-pages.json."""
-    return list(json.loads((Path(talk) / "attendee-pages.json").read_text()))
+    return list(attendee_pages(talk))
 
 
 def attendee_page(talk, lang):
     """The address of a language's Attendee page, from the talk's attendee-pages.json."""
-    return json.loads((Path(talk) / "attendee-pages.json").read_text())[lang]
+    return attendee_pages(talk)[lang]
 
 
 def qr_picture(address):
@@ -105,16 +116,17 @@ def qr_picture(address):
     return buf.getvalue()
 
 
-def _decodes_as_qr(data):
+def qr_text(data):
+    """What a picture (image bytes) decodes to as a QR code, or "" when it is not one."""
     image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    return image is not None and bool(cv2.QRCodeDetector().detectAndDecode(image)[0])
+    return cv2.QRCodeDetector().detectAndDecode(image)[0] if image is not None else ""
 
 
 def attendee_page_qr(talk, lang):
     """{picture name: bytes} replacing the closing slide's first QR code with one for the Attendee page."""
     source = talk / "deck.pptx"
     pictures = deck_text.last_slide_pictures(source)
-    first = next((name for name, data in pictures if _decodes_as_qr(data)), None)
+    first = next((name for name, data in pictures if qr_text(data)), None)
     if first is None:
         raise ValueError(f"{source}: the closing slide has no QR code to point at the Attendee page")
     return {first: qr_picture(attendee_page(talk, lang))}
@@ -160,11 +172,8 @@ def fingerprint(talk, lang):
                ("deck.pptx", (talk / "deck.pptx").read_bytes()),
                ("attendee page", attendee_page(talk, lang).encode())]
     if lang != "en":
-        folder = talk / "translations" / lang
-        sources.append(("deck.json", (folder / "deck.json").read_bytes()))
-        if (folder / "pictures").is_dir():
-            sources += [(f"pictures/{f.name}", f.read_bytes())
-                        for f in sorted((folder / "pictures").iterdir()) if not f.name.startswith(".")]
+        sources.append(("deck.json", (talk / "translations" / lang / "deck.json").read_bytes()))
+        sources += [(f"pictures/{name}", data) for name, data in picture_files(talk, lang).items()]
     digest = hashlib.sha256()
     for name, data in sources:
         digest.update(f"{name}\0{len(data)}\0".encode())
@@ -203,21 +212,15 @@ def check_pdf(talk, lang):
 
 def closing_qr_addresses(deck):
     """The addresses the QR codes on a built Deck's closing slide open, in shape order."""
-    out = []
-    for _, data in deck_text.last_slide_pictures(deck):
-        image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        text = cv2.QRCodeDetector().detectAndDecode(image)[0] if image is not None else ""
-        if text:
-            out.append(text)
-    return out
+    return [text for text in (qr_text(data) for _, data in deck_text.last_slide_pictures(deck)) if text]
 
 
 def attendee_page_links(talk, lang):
     """Each language of the talk as {code, address, href}, href relative to lang's Attendee page."""
-    here = urlparse(attendee_page(talk, lang)).path
+    pages = attendee_pages(talk)
+    here = urlparse(pages[lang]).path
     out = []
-    for code in languages(talk):
-        address = attendee_page(talk, code)
+    for code, address in pages.items():
         there = urlparse(address).path
         href = posixpath.relpath(there, here) + ("/" if there.endswith("/") else "")
         out.append({"code": code, "address": address, "href": href})

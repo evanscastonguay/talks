@@ -21,10 +21,10 @@ from pathlib import Path
 
 from lxml import etree
 
-A = "http://schemas.openxmlformats.org/drawingml/2006/main"
-P = "http://schemas.openxmlformats.org/presentationml/2006/main"
-R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-PKG = "http://schemas.openxmlformats.org/package/2006/relationships"
+DRAWINGML = "http://schemas.openxmlformats.org/drawingml/2006/main"
+PRESENTATIONML = "http://schemas.openxmlformats.org/presentationml/2006/main"
+RELATIONSHIPS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+PACKAGE_RELATIONSHIPS = "http://schemas.openxmlformats.org/package/2006/relationships"
 
 
 def _rels(zf, part):
@@ -32,7 +32,7 @@ def _rels(zf, part):
     rels_part = f"{folder}/_rels/{name}.rels"
     out = {}
     if rels_part in zf.namelist():
-        for rel in etree.fromstring(zf.read(rels_part)).iter(f"{{{PKG}}}Relationship"):
+        for rel in etree.fromstring(zf.read(rels_part)).iter(f"{{{PACKAGE_RELATIONSHIPS}}}Relationship"):
             target = posixpath.normpath(posixpath.join(folder, rel.get("Target")))
             out[rel.get("Id")] = (rel.get("Type").rsplit("/", 1)[-1], target)
     return out
@@ -42,8 +42,8 @@ def text_parts(zf):
     """Yield (location, part name) for each slide, then its notes, in show order."""
     pres = etree.fromstring(zf.read("ppt/presentation.xml"))
     pres_rels = _rels(zf, "ppt/presentation.xml")
-    for number, sld in enumerate(pres.iter(f"{{{P}}}sldId"), 1):
-        slide = pres_rels[sld.get(f"{{{R}}}id")][1]
+    for number, sld in enumerate(pres.iter(f"{{{PRESENTATIONML}}}sldId"), 1):
+        slide = pres_rels[sld.get(f"{{{RELATIONSHIPS}}}id")][1]
         yield f"slide {number}", slide
         for kind, target in _rels(zf, slide).values():
             if kind == "notesSlide":
@@ -58,17 +58,17 @@ def paragraph_text(p):
         if name == "br":
             out.append("\n")
         elif name in ("r", "fld"):
-            t = child.find(f"{{{A}}}t")
+            t = child.find(f"{{{DRAWINGML}}}t")
             out.append(t.text or "" if t is not None else "")
     return "".join(out)
 
 
 def runs(root):
     """Yield (<a:t> element, paragraph text) for each translatable run."""
-    for p in root.iter(f"{{{A}}}p"):
+    for p in root.iter(f"{{{DRAWINGML}}}p"):
         context = None
-        for r in p.iterchildren(f"{{{A}}}r"):
-            t = r.find(f"{{{A}}}t")
+        for r in p.iterchildren(f"{{{DRAWINGML}}}r"):
+            t = r.find(f"{{{DRAWINGML}}}t")
             if t is None or not (t.text or "").strip():
                 continue
             if context is None:
@@ -112,8 +112,8 @@ def last_slide_pictures(path):
         slide = [part for location, part in text_parts(zf) if not location.endswith("notes")][-1]
         rels = _rels(zf, slide)
         out = []
-        for blip in etree.fromstring(zf.read(slide)).iter(f"{{{A}}}blip"):
-            target = rels.get(blip.get(f"{{{R}}}embed"), (None, None))[1]
+        for blip in etree.fromstring(zf.read(slide)).iter(f"{{{DRAWINGML}}}blip"):
+            target = rels.get(blip.get(f"{{{RELATIONSHIPS}}}embed"), (None, None))[1]
             if target and target.startswith("ppt/media/"):
                 out.append((Path(target).name, zf.read(target)))
         return out
@@ -138,6 +138,12 @@ def write_deck(src, dst, rewrite=None, pictures=None):
                 elif info.filename.startswith("ppt/media/") and Path(info.filename).name in pictures:
                     data = pictures[Path(info.filename).name]
                 zout.writestr(info, data)
+
+
+def read_translations(file):
+    """A translation file's entries, or {} when the file does not exist yet."""
+    file = Path(file)
+    return json.loads(file.read_text()) if file.exists() else {}
 
 
 def dump_translations(entries):

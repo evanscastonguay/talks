@@ -6,19 +6,23 @@ Usage:
 
 build writes each language's output folder (see build.py: the Attendee page
 index.html, the PPTX, the full PDF and the light PDF) at the path of that
-language's Attendee page address under SITE, from talks/<talk>/attendee-pages.json,
-so https://evanscastonguay.github.io/talks/fr/ is <site>/fr/. The site root
+language's Attendee page address, from talks/<talk>/attendee-pages.json,
+under the site's address, the folder every Attendee page address shares: so
+https://evanscastonguay.github.io/talks/fr/ is <site>/fr/. The site root
 gets an index.html that redirects to the first talk's English page, and the
 French deck's old landing page (presentation/, where the hand-committed
 French files were published until 2026-12) one that redirects to its French
-page.
+page; each redirect has the title of the page it opens.
 
 check exits 1, listing every problem, when a language's folder lacks one of
 its files, or when the root page, an old landing page or an Attendee page
-links to a file of the site that does not exist. Links outside the site are not followed. The Pages
-workflow runs it on the built site, and again on the site Jekyll made.
+links to a file of the site that does not exist. Links outside the site are
+not followed here (check_links.py checks them). The Pages workflow runs it on
+the built site, and again on the site Jekyll made.
 """
 import argparse
+import html
+import os.path
 import posixpath
 import sys
 from html.parser import HTMLParser
@@ -27,14 +31,13 @@ from urllib.parse import urldefrag, urljoin, urlparse
 
 import build
 
-SITE = "https://evanscastonguay.github.io/talks/"
 TALKS = Path(__file__).resolve().parent.parent / "talks"
 # Old site folders, from before each language had its own, that redirect to a
 # language's Attendee page of the first talk: {folder: language}.
 OLD_LANDING_PAGES = {"presentation": "fr"}
 
 REDIRECT = """<!DOCTYPE html>
-<html lang="en">
+<html lang="{lang}">
 <head>
 <meta charset="utf-8">
 <title>{title}</title>
@@ -54,39 +57,74 @@ def talks(folder):
     return sorted(p.parent for p in Path(folder).glob("*/attendee-pages.json"))
 
 
-def folder_of(address):
-    """The site folder an address is published at, for example "fr" for SITE + "fr/"."""
-    if not address.startswith(SITE):
-        raise ValueError(f"{address} is not under the site address {SITE}")
-    return address[len(SITE):].strip("/")
+def site_address(talks_folder=TALKS):
+    """The site's address: the deepest folder holding every talk's Attendee pages.
+
+    Each Attendee page is a folder of the site, so the site is the folder their
+    addresses share, for example .../talks/ for .../talks/en/ and
+    .../talks/fr/. attendee-pages.json is the only place it is written.
+    """
+    parents = [urljoin(address, "..")
+               for talk in talks(talks_folder) for address in build.attendee_pages(talk).values()]
+    shared = os.path.commonprefix(parents)
+    return shared[:shared.rindex("/") + 1]
 
 
-def outputs(talk):
+def folder_of(address, site):
+    """The site folder an address is published at, for example "fr" for <site address>fr/."""
+    if not address.startswith(site):
+        raise ValueError(f"{address} is not under the site address {site}")
+    return address[len(site):].strip("/")
+
+
+def outputs(talk, site):
     """{language folder: [file names]} that one talk must publish."""
     names = ["index.html", f"{talk.name}.pptx", f"{talk.name}.pdf", f"{talk.name}-web.pdf"]
-    return {folder_of(build.attendee_page(talk, lang)): names for lang in build.languages(talk)}
+    return {folder_of(address, site): names for address in build.attendee_pages(talk).values()}
 
 
 def build_site(out, talks_folder=TALKS):
-    out = Path(out)
+    out, site = Path(out), site_address(talks_folder)
     all_talks = talks(talks_folder)
     for talk in all_talks:
-        for lang in build.languages(talk):
-            print(build.build_outputs(talk, lang, out / folder_of(build.attendee_page(talk, lang))))
-    first = all_talks[0]
-    home = build.attendee_page(first, build.languages(first)[0])
-    (out / "index.html").write_text(REDIRECT.format(
-        title="Solving problems with an AI agent", href=folder_of(home) + "/", address=home,
-    ))
+        for lang, address in build.attendee_pages(talk).items():
+            print(build.build_outputs(talk, lang, out / folder_of(address, site)))
+    first = build.attendee_pages(all_talks[0])
+    english = next(iter(first))
+    write_redirect(out, site, ".", english, first[english])
     # The French deck's old landing page, from before the languages had folders.
     for folder, lang in OLD_LANDING_PAGES.items():
-        address = build.attendee_page(first, lang)
-        (out / folder).mkdir(parents=True, exist_ok=True)
-        (out / folder / "index.html").write_text(REDIRECT.format(
-            title="Résoudre des problèmes avec un agent IA", address=address,
-            href=posixpath.relpath(folder_of(address), folder) + "/",
-        ))
+        write_redirect(out, site, folder, lang, first[lang])
     return out
+
+
+def write_redirect(out, site, folder, lang, address):
+    """Write <folder>/index.html, redirecting to the Attendee page at address, under that page's title."""
+    target = folder_of(address, site)
+    (out / folder).mkdir(parents=True, exist_ok=True)
+    (out / folder / "index.html").write_text(REDIRECT.format(
+        lang=lang, title=html.escape(Title((out / target / "index.html").read_text()).title),
+        href=posixpath.relpath(target, folder) + "/", address=address,
+    ))
+
+
+class Title(HTMLParser):
+    """The text of a page's <title>."""
+
+    def __init__(self, page):
+        super().__init__()
+        self.title, self._in_title = "", False
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        self._in_title = tag == "title"
+
+    def handle_endtag(self, tag):
+        self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
 
 
 class Links(HTMLParser):
@@ -105,16 +143,19 @@ class Links(HTMLParser):
                 self.links.append(content.split("url=", 1)[1].strip())
 
 
-def broken_links(site, page):
-    """The links of one page (a path under site) to a file of the site that does not exist."""
-    url = SITE + page
+def broken_links(site, page, address):
+    """The links of one page (a path under the built site) to a file of the site that does not exist.
+
+    address is the site's address (see site_address).
+    """
+    url = address + page
     broken = []
     for link in Links((Path(site) / page).read_text()).links:
         target, _ = urldefrag(urljoin(url, link))
-        if not target.startswith(SITE) and urlparse(target).netloc:
+        if not target.startswith(address) and urlparse(target).netloc:
             continue  # outside the site
         path = urlparse(target).path
-        base = urlparse(SITE).path
+        base = urlparse(address).path
         if not path.startswith(base):
             broken.append(link)
             continue
@@ -129,13 +170,13 @@ def broken_links(site, page):
 
 def check_site(site, talks_folder=TALKS):
     """Every problem with a built site, as text lines; none when it is ready to publish."""
-    site = Path(site)
+    site, address = Path(site), site_address(talks_folder)
     problems, pages = [], ["index.html"]
     if not (site / "index.html").is_file():
         problems.append("index.html (the site root) is missing")
         pages = []
     for talk in talks(talks_folder):
-        for folder, names in outputs(talk).items():
+        for folder, names in outputs(talk, address).items():
             for name in names:
                 if not (site / folder / name).is_file():
                     problems.append(f"{folder}/{name} is missing ({talk.name})")
@@ -147,7 +188,8 @@ def check_site(site, talks_folder=TALKS):
         else:
             problems.append(f"{folder}/index.html (an old landing page) is missing")
     for page in pages:
-        problems += [f"{page} links to {link}, which is not in the site" for link in broken_links(site, page)]
+        problems += [f"{page} links to {link}, which is not in the site"
+                     for link in broken_links(site, page, address)]
     return problems
 
 
