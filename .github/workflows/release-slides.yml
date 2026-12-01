@@ -1,19 +1,28 @@
-# Publishes the decks in presentation/ as a GitHub release whenever they change
-# on main: the PDF, the PPTX and a light <deck>-web.pdf. The newest copy is
-# always at releases/latest/download/<file>. Pull requests build the files as a
-# workflow artifact without releasing; run it by hand with "publish" to
-# release the current decks.
+# Publishes a dated release (slides-YYYY-MM-DD) with every language's PPTX,
+# full PDF and light PDF, the language in each name
+# (solving-problems-with-an-ai-agent-fr.pdf; see scripts/release.py), whenever
+# a file they are built from changes on main: a Deck source, the Attendee page
+# addresses (the closing QR code), a Deck translation file, a per-language
+# picture or a committed full PDF. Changes to the Attendee page alone, the
+# docs, the scripts or the tests release nothing. The newest copy of each file
+# is at releases/latest/download/<name>.
+# Pull requests build the files as the "release" artifact and list the release
+# they would make, without releasing. Run it by hand with "publish" to release
+# the current files from main.
 name: Release slides
 
 on:
   push:
     branches: [main]
     paths:
-      - "presentation/*.pdf"
-      - "presentation/*.pptx"
+      - "talks/*/deck.pptx"
+      - "talks/*/attendee-pages.json"
+      - "talks/*/translations/*/deck.json"
+      - "talks/*/translations/*/pictures/**"
+      - "talks/*/pdf/**"
   pull_request:
     paths:
-      - "presentation/**"
+      - "talks/**"
       - "scripts/**"
       - ".github/workflows/release-slides.yml"
   workflow_dispatch:
@@ -39,11 +48,16 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r scripts/requirements.txt
-      - run: bash scripts/build-slides.sh dist
+      - name: Build every language's files
+        run: python scripts/release.py build dist
       - uses: actions/upload-artifact@v4
         with:
-          name: slides
+          name: release
           path: dist/
+      - name: The release this would make
+        run: |
+          echo "Tag: slides-$(date -u +%Y-%m-%d) (or .2, .3 if taken). Assets:"
+          ls -l dist
       - name: Publish the release
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         env:
@@ -59,4 +73,4 @@ jobs:
           gh release create "$tag" dist/* \
             --target "$GITHUB_SHA" \
             --title "Slides $tag" \
-            --notes "Slides as of ${GITHUB_SHA::7}. Files ending in -web.pdf are lighter copies for phones and browsers."
+            --notes "Every language's slides as of ${GITHUB_SHA::7}: the PowerPoint (.pptx), the full PDF (.pdf) and a lighter PDF for phones and browsers (-web.pdf). The language is in each name (-en English, -fr French). Attendee pages: https://evanscastonguay.github.io/talks/en/ and https://evanscastonguay.github.io/talks/fr/"

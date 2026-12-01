@@ -8,11 +8,14 @@ build writes each language's output folder (see build.py: the Attendee page
 index.html, the PPTX, the full PDF and the light PDF) at the path of that
 language's Attendee page address under SITE, from talks/<talk>/attendee-pages.json,
 so https://evanscastonguay.github.io/talks/fr/ is <site>/fr/. The site root
-gets an index.html that redirects to the first talk's English page.
+gets an index.html that redirects to the first talk's English page, and the
+French deck's old landing page (presentation/, where the hand-committed
+French files were published until 2026-12) one that redirects to its French
+page.
 
 check exits 1, listing every problem, when a language's folder lacks one of
-its files, or when the root page or an Attendee page links to a file of the
-site that does not exist. Links outside the site are not followed. The Pages
+its files, or when the root page, an old landing page or an Attendee page
+links to a file of the site that does not exist. Links outside the site are not followed. The Pages
 workflow runs it on the built site, and again on the site Jekyll made.
 """
 import argparse
@@ -26,6 +29,9 @@ import build
 
 SITE = "https://evanscastonguay.github.io/talks/"
 TALKS = Path(__file__).resolve().parent.parent / "talks"
+# Old site folders, from before each language had its own, that redirect to a
+# language's Attendee page of the first talk: {folder: language}.
+OLD_LANDING_PAGES = {"presentation": "fr"}
 
 REDIRECT = """<!DOCTYPE html>
 <html lang="en">
@@ -72,6 +78,14 @@ def build_site(out, talks_folder=TALKS):
     (out / "index.html").write_text(REDIRECT.format(
         title="Solving problems with an AI agent", href=folder_of(home) + "/", address=home,
     ))
+    # The French deck's old landing page, from before the languages had folders.
+    for folder, lang in OLD_LANDING_PAGES.items():
+        address = build.attendee_page(first, lang)
+        (out / folder).mkdir(parents=True, exist_ok=True)
+        (out / folder / "index.html").write_text(REDIRECT.format(
+            title="Résoudre des problèmes avec un agent IA", address=address,
+            href=posixpath.relpath(folder_of(address), folder) + "/",
+        ))
     return out
 
 
@@ -127,6 +141,11 @@ def check_site(site, talks_folder=TALKS):
                     problems.append(f"{folder}/{name} is missing ({talk.name})")
             if (site / folder / "index.html").is_file():
                 pages.append(f"{folder}/index.html")
+    for folder in OLD_LANDING_PAGES:
+        if (site / folder / "index.html").is_file():
+            pages.append(f"{folder}/index.html")
+        else:
+            problems.append(f"{folder}/index.html (an old landing page) is missing")
     for page in pages:
         problems += [f"{page} links to {link}, which is not in the site" for link in broken_links(site, page)]
     return problems

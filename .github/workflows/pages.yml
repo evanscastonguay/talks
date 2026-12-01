@@ -1,10 +1,12 @@
 # Publishes the site at https://evanscastonguay.github.io/talks/. Every
 # language of every talk gets its folder at its Attendee page address (en/,
 # fr/): the Attendee page, the PPTX, the full PDF and a light PDF for phones.
-# The site root redirects to the English page. The other pages (talk.md,
-# training/, presentation/) go through the same Jekyll build GitHub Pages
-# used before. The build fails when a language lacks an output or a page
-# links to a file of the site that does not exist. Pull requests build and
+# The site root redirects to the English page, and the French deck's old
+# landing page presentation/ to the French one. The other pages (talk.md,
+# training/) go through the same Jekyll build GitHub Pages used before. The
+# build fails when a language lacks an output, a page links to a file of the
+# site that does not exist, or a Markdown doc links to a file that the
+# repository, the site or the release does not have. Pull requests build and
 # check without deploying.
 name: Pages
 
@@ -32,18 +34,12 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r scripts/requirements.txt
-      # Written into presentation/ so Jekyll copies them into the site, until
-      # the French files there are retired.
-      - name: Build the light PDFs of presentation/
-        run: |
-          for pdf in presentation/*.pdf; do
-            case "$pdf" in *-web.pdf) continue ;; esac
-            python scripts/build-web-pdf.py "$pdf" "${pdf%.pdf}-web.pdf"
-          done
       - name: Build every language
         run: python scripts/publish.py build "$RUNNER_TEMP/pages"
       - name: Check every language's outputs and links
         run: python scripts/publish.py check "$RUNNER_TEMP/pages"
+      - name: Check every link of the docs (repository, site and release files)
+        run: python scripts/check_docs.py "$RUNNER_TEMP/pages"
       # Sources and test fixtures (including the French deck as presented)
       # are not published; the talks folder is kept aside for the last check.
       - name: Put the built pages in the site, without sources and tests
