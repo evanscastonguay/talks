@@ -19,6 +19,7 @@ permissions:
 env:
   DECK: presentation/resoudre-des-problemes-avec-un-agent-ia-evans-castonguay
   THRESHOLD: ""
+  LO_VERSION: "26.8.3"
 
 jobs:
   fidelity:
@@ -31,25 +32,41 @@ jobs:
       - run: pip install -r scripts/requirements.txt
       - name: Test the comparison script
         run: python -m unittest discover -v scripts/tests
-      # The download (about 400 MB) sometimes drops mid-way: keep it in a cache
-      # between runs and retry.
-      - id: brew
-        run: echo "cache=$(brew --cache)" >> "$GITHUB_OUTPUT"
+      # The DMG (about 300 MB) is pinned to LO_VERSION, downloaded from a TDF
+      # mirror with retries, checked against TDF's SHA-256 and cached between
+      # runs; the Homebrew cask is the fallback.
       - uses: actions/cache@v4
         with:
-          path: ${{ steps.brew.outputs.cache }}/downloads
-          key: libreoffice-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/fidelity.yml') }}
-          restore-keys: libreoffice-${{ runner.os }}-${{ runner.arch }}-
+          path: lo-dmg
+          key: libreoffice-${{ env.LO_VERSION }}-${{ runner.os }}-${{ runner.arch }}
       - name: Install LibreOffice
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_CURL_RETRIES: "5"
+        timeout-minutes: 25
         run: |
-          for try in 1 2 3; do
-            brew install --cask libreoffice && break
-            [ "$try" = 3 ] && exit 1
-            echo "Retrying the LibreOffice install ($try failed)"
-          done
+          dmg="LibreOffice_${LO_VERSION}_MacOS_aarch64.dmg"
+          path="libreoffice/stable/$LO_VERSION/mac/aarch64/$dmg"
+          mkdir -p lo-dmg
+          if [ ! -f "lo-dmg/$dmg" ]; then
+            for base in https://mirror.cyberbits.eu/tdf https://download.documentfoundation.org; do
+              curl -fL --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 \
+                -o "lo-dmg/$dmg" "$base/$path" && break
+              rm -f "lo-dmg/$dmg"
+            done
+          fi
+          if [ -f "lo-dmg/$dmg" ]; then
+            want=$(curl -fsL --retry 5 --retry-all-errors "https://download.documentfoundation.org/$path.sha256" | awk '{print $1}')
+            got=$(shasum -a 256 "lo-dmg/$dmg" | awk '{print $1}')
+            if [ -n "$want" ] && [ "$want" = "$got" ]; then
+              hdiutil attach -nobrowse -quiet -mountpoint /Volumes/lo "lo-dmg/$dmg"
+              cp -R /Volumes/lo/LibreOffice.app /Applications/
+              hdiutil detach -quiet /Volumes/lo
+            else
+              echo "Checksum mismatch ($got, expected $want); using the cask"
+              rm -f "lo-dmg/$dmg"
+            fi
+          fi
+          if [ ! -x /Applications/LibreOffice.app/Contents/MacOS/soffice ]; then
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_CURL_RETRIES=5 brew install --cask libreoffice
+          fi
           /Applications/LibreOffice.app/Contents/MacOS/soffice --version
       - name: Check the deck's fonts are installed
         run: |
