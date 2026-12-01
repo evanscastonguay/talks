@@ -1,27 +1,52 @@
 """Builds one language of a talk from its English sources.
 
-Usage: python scripts/build.py <talk folder> <language> <output folder>
+Usage: python scripts/build.py <talk folder> <language | all> <output folder>
 Example: python scripts/build.py talks/solving-problems-with-an-ai-agent fr dist/fr
+         python scripts/build.py talks/solving-problems-with-an-ai-agent all dist
 
-The talk folder holds the English Deck source (deck.pptx) and one translation
-file per language (translations/<language>/deck.json). The output folder gets
-<talk>.pptx: the English source as is for "en", otherwise the source with
-every text run translated and every format property kept.
+The talk folder holds the English Deck source (deck.pptx), the address of each
+language's Attendee page (attendee-pages.json, which also lists the
+languages), one translation file per language
+(translations/<language>/deck.json) and each language's full PDF
+(pdf/<language>/<talk>.pdf, exported by PowerPoint with
+scripts/export-pdfs.py). The output folder gets, under the same names in
+every language:
+
+- <talk>.pptx: the English source for "en", otherwise the source with every
+  text run translated and every format property kept. In every language the
+  closing slide's first QR code opens that language's Attendee page.
+- <talk>.pdf: the committed full PDF.
+- <talk>-web.pdf: a light copy of it for phones.
 
 A picture with words in it may have a replacement in one language:
 translations/<language>/pictures/<name> replaces the Deck source's picture of
 that name (its file name in the PPTX's ppt/media folder, for example
 image2.png). A picture without a replacement stays the English one.
 
-Fails, naming each English string, when the translation file lacks one, and
-naming each replacement for a picture the Deck source does not have.
+Fails, naming each English string, when the translation file lacks one;
+naming each replacement for a picture the Deck source does not have; and
+naming the export command when a full PDF was not exported from the current
+sources (each PDF records a fingerprint of them).
 """
+import hashlib
+import io
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
+import cv2
+import numpy as np
+import pymupdf
+import segno
+
 import deck_text
+
+# Today's QR code style: navy on white, error level M, 24 px modules, 4-module border.
+QR_STYLE = {"scale": 24, "border": 4, "dark": "#10233F", "light": "#FFFFFF"}
+FINGERPRINT_VERSION = "1"
+FINGERPRINT_PREFIX = "sources-sha256:"
 
 
 class MissingTranslations(Exception):
@@ -57,13 +82,46 @@ def replacement_pictures(talk, lang):
     return replacements
 
 
+def languages(talk):
+    """Every language of a talk, English first, from attendee-pages.json."""
+    return list(json.loads((Path(talk) / "attendee-pages.json").read_text()))
+
+
+def attendee_page(talk, lang):
+    """The address of a language's Attendee page, from the talk's attendee-pages.json."""
+    return json.loads((Path(talk) / "attendee-pages.json").read_text())[lang]
+
+
+def qr_picture(address):
+    """A QR code for address in today's style, as PNG bytes."""
+    buf = io.BytesIO()
+    segno.make(address, error="m", boost_error=False).save(buf, kind="png", **QR_STYLE)
+    return buf.getvalue()
+
+
+def _decodes_as_qr(data):
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    return image is not None and bool(cv2.QRCodeDetector().detectAndDecode(image)[0])
+
+
+def attendee_page_qr(talk, lang):
+    """{picture name: bytes} replacing the closing slide's first QR code with one for the Attendee page."""
+    source = talk / "deck.pptx"
+    pictures = deck_text.last_slide_pictures(source)
+    first = next((name for name, data in pictures if _decodes_as_qr(data)), None)
+    if first is None:
+        raise ValueError(f"{source}: the closing slide has no QR code to point at the Attendee page")
+    return {first: qr_picture(attendee_page(talk, lang))}
+
+
 def build(talk, lang, out):
     talk, out = Path(talk), Path(out)
     source = talk / "deck.pptx"
     deck = out / f"{talk.name}.pptx"
     if lang == "en":
+        qr = attendee_page_qr(talk, lang)
         out.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, deck)
+        deck_text.write_deck(source, deck, pictures=qr)
         return deck
     translations = json.loads((talk / "translations" / lang / "deck.json").read_text())
     missing = [
@@ -73,7 +131,7 @@ def build(talk, lang, out):
     ]
     if missing:
         raise MissingTranslations(talk, lang, missing)
-    pictures = replacement_pictures(talk, lang)
+    pictures = replacement_pictures(talk, lang) | attendee_page_qr(talk, lang)
     out.mkdir(parents=True, exist_ok=True)
 
     def translate(location, root):
@@ -84,11 +142,89 @@ def build(talk, lang, out):
     return deck
 
 
+def fingerprint(talk, lang):
+    """A hash of every source a language's Deck is built from.
+
+    The English Deck source, the Attendee page address, and for other
+    languages the translation file and replacement pictures. Bump
+    FINGERPRINT_VERSION when the build itself changes what it makes.
+    """
+    talk = Path(talk)
+    sources = [("version", FINGERPRINT_VERSION.encode()),
+               ("deck.pptx", (talk / "deck.pptx").read_bytes()),
+               ("attendee page", attendee_page(talk, lang).encode())]
+    if lang != "en":
+        folder = talk / "translations" / lang
+        sources.append(("deck.json", (folder / "deck.json").read_bytes()))
+        if (folder / "pictures").is_dir():
+            sources += [(f"pictures/{f.name}", f.read_bytes())
+                        for f in sorted((folder / "pictures").iterdir()) if not f.name.startswith(".")]
+    digest = hashlib.sha256()
+    for name, data in sources:
+        digest.update(f"{name}\0{len(data)}\0".encode())
+        digest.update(data)
+    return digest.hexdigest()
+
+
+def pdf_path(talk, lang):
+    """Where a language's full PDF is committed: <talk>/pdf/<language>/<talk>.pdf."""
+    talk = Path(talk)
+    return talk / "pdf" / lang / f"{talk.name}.pdf"
+
+
+def recorded_fingerprint(pdf):
+    """The source fingerprint a full PDF records in its keywords, or None."""
+    keywords = pymupdf.open(pdf).metadata.get("keywords") or ""
+    return keywords[len(FINGERPRINT_PREFIX):] if keywords.startswith(FINGERPRINT_PREFIX) else None
+
+
+def record_fingerprint(pdf, value):
+    """Write a source fingerprint into a full PDF's keywords, in place."""
+    doc = pymupdf.open(pdf)
+    doc.set_metadata(doc.metadata | {"keywords": FINGERPRINT_PREFIX + value})
+    doc.saveIncr()
+
+
+def check_pdf(talk, lang):
+    """The committed full PDF of a language, if it was exported from the current sources."""
+    pdf = pdf_path(talk, lang)
+    if not pdf.is_file():
+        raise StalePdf(talk, lang, pdf, "is missing")
+    if recorded_fingerprint(pdf) != fingerprint(talk, lang):
+        raise StalePdf(talk, lang, pdf, "was not exported from the current sources")
+    return pdf
+
+
+def build_outputs(talk, lang, out):
+    """A language's output folder: <talk>.pptx, the full <talk>.pdf and the light <talk>-web.pdf."""
+    talk, out = Path(talk), Path(out)
+    pdf = check_pdf(talk, lang)
+    build(talk, lang, out)
+    shutil.copyfile(pdf, out / pdf.name)
+    subprocess.run(
+        [sys.executable, str(Path(__file__).with_name("build-web-pdf.py")),
+         str(out / pdf.name), str(out / f"{talk.name}-web.pdf")],
+        check=True, stdout=subprocess.DEVNULL,
+    )
+    return out
+
+
+class StalePdf(Exception):
+    def __init__(self, talk, lang, pdf, problem):
+        super().__init__(
+            f"{pdf} {problem}. On a Mac with PowerPoint, export every language's PDF "
+            f"again and commit them:\n  python scripts/export-pdfs.py {talk}"
+        )
+
+
 def main():
-    talk, lang, out = sys.argv[1:4]
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    talk, lang, out = Path(sys.argv[1]), sys.argv[2], Path(sys.argv[3])
     try:
-        print(build(talk, lang, out))
-    except (MissingTranslations, UnknownPictures) as error:
+        for each in languages(talk) if lang == "all" else [lang]:
+            print(build_outputs(talk, each, out / each if lang == "all" else out))
+    except (MissingTranslations, UnknownPictures, StalePdf) as error:
         sys.exit(str(error))
 
 

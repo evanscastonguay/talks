@@ -13,14 +13,20 @@ BRIDGE, INTERN = 18, 19
 
 
 def pictures(deck):
-    """Each slide's pictures, as {show-order slide number: [image bytes]}."""
-    return {
+    """Each slide's pictures, as {show-order slide number: [image bytes]}.
+
+    Leaves out the closing slide's first picture, the Attendee page QR code,
+    which every build generates (see test_build_qr.py).
+    """
+    found = {
         number: [shape.image.blob for shape in slide.shapes if shape.shape_type == 13]
         for number, slide in enumerate(Presentation(deck).slides, 1)
     }
+    found[len(found)] = found[len(found)][1:]
+    return found
 
 
-def test_french_build_has_the_presented_french_pictures_byte_for_byte(talk, tmp_path):
+def test_french_build_has_the_presented_french_pictures_byte_for_byte_but_the_attendee_page_qr(talk, tmp_path):
     out = build.build(talk, "fr", tmp_path / "out")
 
     built, presented = pictures(out), pictures(PRESENTED_FR)

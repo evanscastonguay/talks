@@ -9,6 +9,8 @@ English is the only language anyone edits. Each other language is built from the
 | `talks/<talk>/deck.pptx` | The English Deck source, slides and speaker notes |
 | `talks/<talk>/translations/<language>/deck.json` | Its translation file for one language, for example `fr` |
 | `talks/<talk>/translations/<language>/pictures/<name>` | A replacement for one picture of the Deck source in that language (optional) |
+| `talks/<talk>/attendee-pages.json` | The languages of the talk and the address of each one's Attendee page, which the closing slide's first QR code opens |
+| `talks/<talk>/pdf/<language>/<talk>.pdf` | Each language's full PDF, exported by PowerPoint (see below) |
 
 ## Pictures with words in them
 
@@ -41,8 +43,18 @@ Each key is the English text of one text run (a stretch of text with one format)
 
 When one English run needs different translations in different places, its value is an object keyed by the English paragraph that holds the run, with `\n` for a line break; list every paragraph the run appears in. Keys stay sorted, so a change is a small diff.
 
+## The PDFs
+
+PowerPoint, the app the Deck is made in, makes each language's full PDF. GitHub's runners have no PowerPoint, so after any change to a talk's sources (English Deck, translation file, pictures or Attendee page address), run this on a Mac with Microsoft PowerPoint, then commit the PDFs it writes:
+
+```sh
+python scripts/export-pdfs.py talks/solving-problems-with-an-ai-agent
+```
+
+For each language it builds the PPTX, has PowerPoint save it as PDF and writes `talks/<talk>/pdf/<language>/<talk>.pdf`, recording a fingerprint of the sources in the PDF. It opens and closes only its own copies and never quits PowerPoint; it waits while PowerPoint is busy (a dialog left open in PowerPoint blocks it). Add language codes after the talk to export only those. CI checks each committed PDF's fingerprint against the current sources and builds the light PDF from it.
+
 ## Checks
 
 - `python scripts/translate.py --check <talk> <language>` changes nothing and exits 1 if any string is missing or stale.
-- `python scripts/build.py <talk> <language> <out>` fails and names each English string the translation file lacks.
-- The tests run both checks on every pull request (`.github/workflows/tests.yml`).
+- `python scripts/build.py <talk> <language> <out>` fails and names each English string the translation file lacks. It also fails, naming the export command, when a committed PDF was not exported from the current sources. `all` instead of a language builds every language into `<out>/<language>/`.
+- The tests run these checks on every pull request (`.github/workflows/tests.yml`) and upload every language's output folder as the `decks` artifact. `python -m pytest -m powerpoint` runs the export command's own test, on a Mac with PowerPoint only.
