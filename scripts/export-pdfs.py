@@ -46,20 +46,9 @@ def quoted(text):
 
 def opened_as(pptx):
     """The full name PowerPoint gives pptx once it is open, else None."""
-    out = osascript(
-        "set found to {}",
-        "repeat with p in presentations",
-        "set end of found to (full name of p as text)",
-        "end repeat",
-        "set AppleScript's text item delimiters to linefeed",
-        "found as text",
-        timeout=10,
-    )
-    for name in out.splitlines():
-        # PowerPoint may report a POSIX path or an HFS one ("Disk:Users:...").
-        if name == str(pptx) or name.replace(":", "/").endswith(str(pptx)):
-            return name
-    return None
+    # One simple request: PowerPoint lists the names comma-separated.
+    out = osascript("get full name of every presentation", timeout=10)
+    return str(pptx) if str(pptx) in out else None
 
 
 def not_answering():
