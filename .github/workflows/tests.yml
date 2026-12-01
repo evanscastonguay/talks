@@ -1,0 +1,25 @@
+# Runs the tests on every pull request and on main: the Deck build from the
+# English sources, and the check that every translation file is up to date
+# (a pull request that changes the English Deck without updating a
+# translation fails here, naming the strings).
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r scripts/requirements.txt
+      - run: python -m pytest
