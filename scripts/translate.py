@@ -23,11 +23,10 @@ import deck_text
 import page
 
 
-def status(talk, lang):
-    """Return (entries, missing, stale) for a talk's translation file."""
+def deck_status(talk, lang):
+    """Return (entries, missing, stale) for a talk's Deck translation file."""
     talk = Path(talk)
-    file = talk / "translations" / lang / "deck.json"
-    entries = json.loads(file.read_text()) if file.exists() else {}
+    entries = deck_text.read_translations(talk / "translations" / lang / "deck.json")
     needed = deck_text.needed_keys(talk / "deck.pptx")
     missing, seen = [], set()
     for location, text, context in deck_text.read_runs(talk / "deck.pptx"):
@@ -46,8 +45,7 @@ def status(talk, lang):
 def page_status(talk, lang):
     """Return (entries, missing, stale) for a talk's Attendee page translation file."""
     talk = Path(talk)
-    file = talk / "translations" / lang / "page.json"
-    entries = json.loads(file.read_text()) if file.exists() else {}
+    entries = deck_text.read_translations(talk / "translations" / lang / "page.json")
     needed = page.page_strings((talk / "page.html").read_text())
     missing = [("page", text, text) for text in needed if not isinstance(entries.get(text), str)]
     stale = [(text, None, value) for text, value in entries.items() if text not in needed]
@@ -89,7 +87,7 @@ def report(file, missing, stale):
 def main(argv):
     check = "--check" in argv
     talk, lang = [a for a in argv if a != "--check"]
-    sources = [("deck.json", status)]
+    sources = [("deck.json", deck_status)]
     if (Path(talk) / "page.html").exists():
         sources.append(("page.json", page_status))
     outdated = False

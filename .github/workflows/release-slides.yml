@@ -58,6 +58,8 @@ jobs:
         run: |
           echo "Tag: slides-$(date -u +%Y-%m-%d) (or .2, .3 if taken). Assets:"
           ls -l dist
+          echo "Notes:"
+          python scripts/release.py notes "$GITHUB_SHA"
       - name: Publish the release
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         env:
@@ -70,7 +72,8 @@ jobs:
             tag="slides-$day.$n"
             n=$((n + 1))
           done
+          python scripts/release.py notes "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
           gh release create "$tag" dist/* \
             --target "$GITHUB_SHA" \
             --title "Slides $tag" \
-            --notes "Every language's slides as of ${GITHUB_SHA::7}: the PowerPoint (.pptx), the full PDF (.pdf) and a lighter PDF for phones and browsers (-web.pdf). The language is in each name (-en English, -fr French). Attendee pages: https://evanscastonguay.github.io/talks/en/ and https://evanscastonguay.github.io/talks/fr/"
+            --notes-file "$RUNNER_TEMP/notes.md"

@@ -5,6 +5,16 @@
     their own language and are not translated. -#}
 {%- set language_names = {"en": "English", "fr": "Français"} -%}
 {%- set shortcuts = [_("/explore"), _("/clarify"), _("/define"), _("/compare"), _("/plan"), _("/verify")] -%}
+{#- What each step's skill does and hands the AI, in step order. The step
+    names come from the built Deck, like everywhere else on the page. -#}
+{%- set skill_steps = [
+  (_("Understand the system before touching it"), _("Context")),
+  (_("Ask the questions that kill ambiguity"), _("Precision")),
+  (_("Lock the problem, constraints, success criteria"), _("A target")),
+  (_("Compare 3 approaches, pick the simplest"), _("A strategy")),
+  (_("Write a phased plan you can resume from"), _("Memory")),
+  (_("Build test-first, then verify the result"), _("Accountability")),
+] -%}
 <!DOCTYPE html>
 <html lang="{{ lang }}">
 <head>
@@ -131,12 +141,9 @@
   <p>{{ _("Run them in order, or jump in where you are. Each step hands the AI one thing it was missing.") }}</p>
   <table>
     <tr><th>{{ _("Step") }}</th><th>{{ _("What it does") }}</th><th>{{ _("Hands the AI") }}</th></tr>
-    <tr><td class="step">1 · {{ _("Explore") }}</td><td>{{ _("Understand the system before touching it") }}</td><td>{{ _("Context") }}</td></tr>
-    <tr><td class="step">2 · {{ _("Clarify") }}</td><td>{{ _("Ask the questions that kill ambiguity") }}</td><td>{{ _("Precision") }}</td></tr>
-    <tr><td class="step">3 · {{ _("Define") }}</td><td>{{ _("Lock the problem, constraints, success criteria") }}</td><td>{{ _("A target") }}</td></tr>
-    <tr><td class="step">4 · {{ _("Solutions") }}</td><td>{{ _("Compare 3 approaches, pick the simplest") }}</td><td>{{ _("A strategy") }}</td></tr>
-    <tr><td class="step">5 · {{ _("Plan") }}</td><td>{{ _("Write a phased plan you can resume from") }}</td><td>{{ _("Memory") }}</td></tr>
-    <tr><td class="step">6 · {{ _("Implement") }}</td><td>{{ _("Build test-first, then verify the result") }}</td><td>{{ _("Accountability") }}</td></tr>
+  {%- for number, name, prompt in steps %}
+    <tr><td class="step">{{ number }} · {{ name }}</td><td>{{ skill_steps[number - 1][0] }}</td><td>{{ skill_steps[number - 1][1] }}</td></tr>
+  {%- endfor %}
   </table>
   <p>{{ _("The magic isn't any single step. Together they force you to <strong>transfer understanding</strong> instead of hoping a prompt lands.") }}</p>
   <p>{{ _("The same chain works for any complex problem you'd hand a sharp collaborator: strategy, planning, writing, analysis, research. Code is just where the payoff is easiest to see.") }}</p>

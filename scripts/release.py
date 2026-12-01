@@ -1,9 +1,11 @@
-"""Builds the files of a release: every talk's Deck files in every language.
+"""Builds the files of a release, and its notes: every talk's Deck files in every language.
 
-Usage: python scripts/release.py build <assets folder> [--talks <folder>]
+Usage:
+  python scripts/release.py build <assets folder> [--talks <folder>]
+  python scripts/release.py notes <commit> [--talks <folder>]
 
-Each language's output folder (see build.py) is built from the sources, and
-its PPTX, full PDF and light PDF are written flat into the assets folder with
+build builds each language's output folder (see build.py) from the sources,
+and writes its PPTX, full PDF and light PDF flat into the assets folder with
 the language in the name:
 
   <talk>-<language>.pptx, <talk>-<language>.pdf, <talk>-<language>-web.pdf
@@ -13,6 +15,9 @@ https://github.com/evanscastonguay/talks/releases/latest/download/<name>.
 The Attendee pages are not released; the Pages workflow publishes them.
 Fails, naming the problem, as build.py does (a missing translation, a stale
 full PDF).
+
+notes prints the release's notes (Markdown) for the files of one commit:
+each language's files and its Attendee page, from attendee-pages.json.
 """
 import argparse
 import shutil
@@ -49,14 +54,31 @@ def build_assets(out, talks_folder=TALKS):
     return out
 
 
+def notes(commit, talks_folder=TALKS):
+    """The release notes: what the files are, then each language's files and Attendee page."""
+    lines = [
+        f"Every language's slides as of {commit[:7]}: the PowerPoint (.pptx), the full PDF (.pdf) "
+        "and a lighter PDF for phones and browsers (-web.pdf). The language is in each name.",
+        "",
+    ]
+    for talk in talks(talks_folder):
+        for lang, address in build.attendee_pages(talk).items():
+            files = ", ".join(f"`{name}`" for name in asset_names(talk, lang).values())
+            lines.append(f"- {lang}: {files}. Attendee page: {address}")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["build"])
-    parser.add_argument("assets", type=Path)
+    parser.add_argument("command", choices=["build", "notes"])
+    parser.add_argument("target", help="the assets folder (build) or the commit (notes)")
     parser.add_argument("--talks", type=Path, default=TALKS)
     args = parser.parse_args(argv)
+    if args.command == "notes":
+        print(notes(args.target, args.talks), end="")
+        return 0
     try:
-        build_assets(args.assets, args.talks)
+        build_assets(Path(args.target), args.talks)
     except build.BUILD_ERRORS as error:
         sys.exit(str(error))
     return 0

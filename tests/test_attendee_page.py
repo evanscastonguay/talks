@@ -103,6 +103,23 @@ def test_the_six_prompts_are_the_step_slides_prompts(built, lang):
     assert [quoted.index(prompt) for prompt in on_page] == sorted(quoted.index(prompt) for prompt in on_page)
 
 
+# The step names of each language's Deck (slides 21, 23 and 24).
+DECK_STEP_NAMES = {
+    "en": ["Explore", "Clarify", "Define", "Compare", "Plan", "Implement and verify"],
+    "fr": ["Explorer", "Clarifier", "Définir", "Comparer", "Planifier", "Mettre en œuvre et vérifier"],
+}
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_every_step_the_page_names_has_its_decks_name(built, lang):
+    raw = (built[lang] / "index.html").read_text()
+    named = re.findall(r">([1-6]) · ([^<]+)<", raw)
+
+    assert len(named) == 18  # the prompts, the shortcuts and the six steps of the skills
+    for number, name in named:
+        assert html.unescape(name) == DECK_STEP_NAMES[lang][int(number) - 1], f"step {number}"
+
+
 def test_the_french_page_has_the_french_decks_exact_prompts(built):
     assert prompts(page(built, "fr")) == PRESENTED_FR_PROMPTS
 
@@ -174,8 +191,7 @@ def test_the_english_page_keeps_the_landing_content(built):
     text = p.text
 
     assert "claude plugin install problem-solving --marketplace evanscastonguay/skills" in text
-    for step in ("1 · Explore", "2 · Clarify", "3 · Define", "4 · Solutions", "5 · Plan", "6 · Implement"):
-        assert step in text
+    assert "Go further: the full skills" in text
     for link in ("https://github.com/evanscastonguay/skills",
                  "https://github.com/evanscastonguay/skills#install",
                  "https://github.com/evanscastonguay/skills/issues"):
@@ -205,8 +221,8 @@ def test_the_french_page_has_no_english_template_text_left(built):
             if re.search(rf"(?<!\w){re.escape(shown(key))}(?!\w)", french)]
 
     assert left == []
-    # Kept as is only where French uses the same word.
-    assert same_in_french <= {"Solutions"}
+    # No page string is left in English.
+    assert same_in_french == set()
 
 
 def test_a_changed_page_string_stops_the_french_build_and_is_named(tmp_path):

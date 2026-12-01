@@ -1,4 +1,6 @@
 """The published site: every language's folder at its Attendee page address, and the checks the Pages workflow runs."""
+import json
+import re
 import shutil
 import subprocess
 import sys
@@ -8,6 +10,7 @@ import pytest
 from conftest import ROOT
 
 import build
+import publish as publish_module
 
 TALK = ROOT / "talks" / "solving-problems-with-an-ai-agent"
 NAMES = ["index.html", f"{TALK.name}.pptx", f"{TALK.name}.pdf", f"{TALK.name}-web.pdf"]
@@ -82,6 +85,15 @@ def test_the_old_landing_page_of_the_french_deck_redirects_to_the_french_page(si
     assert sorted(p.name for p in (site / "presentation").iterdir()) == ["index.html"]
 
 
+def title(page):
+    return re.search(r"<title>([^<]*)</title>", page.read_text()).group(1)
+
+
+@pytest.mark.parametrize("redirect,lang", [("index.html", "en"), ("presentation/index.html", "fr")])
+def test_a_redirect_has_the_title_of_the_page_it_opens(site, redirect, lang):
+    assert title(site / redirect) == title(site / lang / "index.html")
+
+
 def test_the_check_fails_when_the_old_landing_page_leads_nowhere(copy):
     shutil.rmtree(copy / "fr")
 
@@ -98,3 +110,14 @@ def test_the_check_fails_when_a_language_lacks_an_output(copy):
 
     assert result.returncode == 1
     assert f"fr/{TALK.name}-web.pdf" in result.stdout
+
+
+def test_the_site_address_is_the_folder_holding_every_attendee_page(tmp_path):
+    talk = tmp_path / "talks" / "a-talk"
+    talk.mkdir(parents=True)
+    (talk / "attendee-pages.json").write_text(json.dumps({
+        "en": "https://example.org/slides/en/", "de": "https://example.org/slides/de/",
+    }))
+
+    assert publish_module.site_address() == "https://evanscastonguay.github.io/talks/"
+    assert publish_module.site_address(tmp_path / "talks") == "https://example.org/slides/"
