@@ -8,6 +8,11 @@ English is the only language anyone edits. Each other language is built from the
 | --- | --- |
 | `talks/<talk>/deck.pptx` | The English Deck source, slides and speaker notes |
 | `talks/<talk>/translations/<language>/deck.json` | Its translation file for one language, for example `fr` |
+| `talks/<talk>/translations/<language>/pictures/<name>` | A replacement for one picture of the Deck source in that language (optional) |
+
+## Pictures with words in them
+
+Labels belong in the slide's text boxes, over the picture, so they are translated with the text. When a picture itself has words in it, give it a replacement per language: save the translated picture as `translations/<language>/pictures/<name>`, where `<name>` is the picture's file name inside the PPTX (`ppt/media/image2.png`, for example; unzip the Deck source to see them). The build puts it in place of the English picture for that language only. A picture without a replacement stays the English one. The build fails and names any replacement whose picture the Deck source no longer has, for example after PowerPoint renumbered its pictures.
 
 ## After changing the English Deck
 

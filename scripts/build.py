@@ -8,7 +8,13 @@ file per language (translations/<language>/deck.json). The output folder gets
 <talk>.pptx: the English source as is for "en", otherwise the source with
 every text run translated and every format property kept.
 
-Fails, naming each English string, when the translation file lacks one.
+A picture with words in it may have a replacement in one language:
+translations/<language>/pictures/<name> replaces the Deck source's picture of
+that name (its file name in the PPTX's ppt/media folder, for example
+image2.png). A picture without a replacement stays the English one.
+
+Fails, naming each English string, when the translation file lacks one, and
+naming each replacement for a picture the Deck source does not have.
 """
 import json
 import shutil
@@ -28,6 +34,29 @@ class MissingTranslations(Exception):
         )
 
 
+class UnknownPictures(Exception):
+    def __init__(self, folder, unknown, known):
+        super().__init__(
+            f"{folder} replaces picture(s) the Deck source does not have: {', '.join(unknown)}\n"
+            f"The Deck source's pictures are: {', '.join(sorted(known))}"
+        )
+
+
+def replacement_pictures(talk, lang):
+    """{picture name: bytes} for one language, from translations/<language>/pictures/."""
+    folder = talk / "translations" / lang / "pictures"
+    if not folder.is_dir():
+        return {}
+    replacements = {
+        f.name: f.read_bytes() for f in sorted(folder.iterdir()) if not f.name.startswith(".")
+    }
+    known = deck_text.pictures(talk / "deck.pptx")
+    unknown = [name for name in replacements if name not in known]
+    if unknown:
+        raise UnknownPictures(folder, unknown, known)
+    return replacements
+
+
 def build(talk, lang, out):
     talk, out = Path(talk), Path(out)
     source = talk / "deck.pptx"
@@ -44,13 +73,14 @@ def build(talk, lang, out):
     ]
     if missing:
         raise MissingTranslations(talk, lang, missing)
+    pictures = replacement_pictures(talk, lang)
     out.mkdir(parents=True, exist_ok=True)
 
     def translate(location, root):
         for t, context in deck_text.runs(root):
             t.text = deck_text.lookup(translations, t.text, context)
 
-    deck_text.write_deck(source, deck, translate)
+    deck_text.write_deck(source, deck, translate, pictures)
     return deck
 
 
@@ -58,7 +88,7 @@ def main():
     talk, lang, out = sys.argv[1:4]
     try:
         print(build(talk, lang, out))
-    except MissingTranslations as error:
+    except (MissingTranslations, UnknownPictures) as error:
         sys.exit(str(error))
 
 
