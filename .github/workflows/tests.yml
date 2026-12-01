@@ -1,0 +1,39 @@
+# Runs the tests on every pull request and on main: the Deck build from the
+# English sources, the check that every translation file is up to date (a
+# pull request that changes the English Deck without updating a translation
+# fails here, naming the strings), and the checks of the committed full PDFs
+# (exported by PowerPoint on a Mac; a stale one fails here, naming the
+# command to run). Then it builds every language's output folder (PPTX, full
+# PDF, light PDF) and uploads it as the "decks" artifact. No PowerPoint and no
+# LibreOffice are needed.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r scripts/requirements.txt
+      - run: python -m pytest
+      - name: Build every language
+        run: |
+          for talk in talks/*/; do
+            python scripts/build.py "$talk" all "dist/$(basename "$talk")"
+          done
+          ls -lR dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decks
+          path: dist/

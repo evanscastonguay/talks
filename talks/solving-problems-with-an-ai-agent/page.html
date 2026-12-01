@@ -1,0 +1,192 @@
+{#- The Attendee page, one per language. English is the source: each _("...")
+    string is translated in translations/<language>/page.json (see
+    TRANSLATING.md). The step prompts and the exercise come from the built
+    Deck, so they always read like the slides. Language names are written in
+    their own language and are not translated. -#}
+{%- set language_names = {"en": "English", "fr": "Français"} -%}
+{%- set shortcuts = [_("/explore"), _("/clarify"), _("/define"), _("/compare"), _("/plan"), _("/verify")] -%}
+{#- What each step's skill does and hands the AI, in step order. The step
+    names come from the built Deck, like everywhere else on the page. -#}
+{%- set skill_steps = [
+  (_("Understand the system before touching it"), _("Context")),
+  (_("Ask the questions that kill ambiguity"), _("Precision")),
+  (_("Lock the problem, constraints, success criteria"), _("A target")),
+  (_("Compare 3 approaches, pick the simplest"), _("A strategy")),
+  (_("Write a phased plan you can resume from"), _("Memory")),
+  (_("Build test-first, then verify the result"), _("Accountability")),
+] -%}
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ _("Solving problems with an AI agent") }} · Evans Castonguay</title>
+<meta name="description" content="{{ _("The six prompts from the talk, ready to copy into ChatGPT, with the slides and the full skills.") }}">
+<meta property="og:title" content="{{ _("Solving problems with an AI agent") }}">
+<meta property="og:description" content="{{ _("The six prompts from the talk, ready to copy into ChatGPT, with the slides and the full skills.") }}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{{ address }}">
+<link rel="canonical" href="{{ address }}">
+{%- for other in languages %}
+<link rel="alternate" hreflang="{{ other.code }}" href="{{ other.address }}">
+{%- endfor %}
+<style>
+  :root{ --ink:#1a2744; --accent:#c0540a; --bg:#f5f0e8; --mut:#5b6678; --line:#e4ded2; --card:#fffdf8; }
+  *{box-sizing:border-box}
+  body{font:17px/1.6 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);margin:0;overflow-wrap:break-word}
+  .wrap{max-width:780px;margin:0 auto;padding:24px 20px 64px}
+  nav.languages{display:flex;justify-content:flex-end;gap:12px;font-size:.95rem}
+  nav.languages a,nav.languages span{padding:4px 10px;border-radius:6px}
+  nav.languages span{background:var(--ink);color:#fff}
+  h1{font-size:2.2rem;line-height:1.15;margin:24px 0 12px;letter-spacing:-.02em}
+  .lede{font-size:1.15rem;color:var(--mut);margin:0 0 8px}
+  blockquote{border-left:3px solid var(--accent);margin:28px 0;padding:6px 0 6px 20px;font-size:1.1rem;font-style:italic}
+  .cta{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:10px;margin:8px 10px 8px 0}
+  .cta.alt{background:var(--ink)}
+  h2{font-size:1.4rem;margin:48px 0 16px;border-bottom:2px solid var(--line);padding-bottom:8px}
+  h3{font-size:1.1rem;margin:28px 0 8px}
+  ol.prompts{list-style:none;padding:0;margin:0}
+  ol.prompts li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+  .step{font-weight:700}
+  .prompt{margin:6px 0 10px;font-size:1.05rem}
+  button.copy{font:inherit;font-size:.95rem;font-weight:700;color:#fff;background:var(--ink);border:0;border-radius:8px;padding:8px 16px;min-height:44px;cursor:pointer}
+  button.copy.done{background:#2e7d4f}
+  table{width:100%;border-collapse:collapse;margin:12px 0}
+  td,th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
+  code{background:#ece6da;padding:2px 7px;border-radius:5px;font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--accent)}
+  pre{background:#1a2744;color:#e9edf5;padding:18px 20px;border-radius:10px;overflow:auto;white-space:pre-wrap;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
+  footer{margin-top:56px;color:var(--mut);font-size:.92rem;border-top:1px solid var(--line);padding-top:20px}
+  a{color:var(--accent)}
+  @media (max-width:520px){
+    body{font-size:16px}
+    h1{font-size:1.7rem}
+    .cta{display:block;text-align:center;margin:8px 0}
+    td,th{padding:8px 6px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="languages" aria-label="{{ _("Language") }}">
+  {%- for other in languages %}
+    {%- if other.code == lang %}
+    <span lang="{{ other.code }}" aria-current="page">{{ language_names[other.code] }}</span>
+    {%- else %}
+    <a href="{{ other.href }}" hreflang="{{ other.code }}" lang="{{ other.code }}">{{ language_names[other.code] }}</a>
+    {%- endif %}
+  {%- endfor %}
+  </nav>
+
+  <h1>{{ _("Solving problems with an AI agent") }}</h1>
+  <p class="lede">{{ _("The six prompts from the talk, ready to paste into ChatGPT or any AI assistant, on any plan, including Free.") }}</p>
+
+  <h2 id="prompts">{{ _("The six steps, one prompt each") }}</h2>
+  <p>{{ _("Use them in order on a task that matters, or only the step you need.") }}</p>
+  <ol class="prompts">
+  {%- for number, name, prompt in steps %}
+    <li>
+      <div class="step">{{ number }} · {{ name }}</div>
+      <p class="prompt" id="prompt-{{ number }}">{{ prompt }}</p>
+      <button type="button" class="copy" data-copy="prompt-{{ number }}">{{ _("Copy") }}</button>
+    </li>
+  {%- endfor %}
+  </ol>
+
+  <h2 id="exercise">{{ _("Try it on your own work") }}</h2>
+  <p>{{ _("The exercise from the talk:") }}</p>
+  <ol>
+  {%- for line in exercise %}
+    <li id="exercise-{{ loop.index }}">{{ line }}</li>
+  {%- endfor %}
+  </ol>
+  <p class="prompt" id="exercise-prompt">{{ exercise_prompt }}</p>
+  <p>{{ _("Or start from this template: fill in each line, then send it.") }}</p>
+  <pre id="exercise-template">{{ _("My request:") }}
+{{ _("Goal:") }}
+{{ _("Constraint:") }}
+{{ _("Success criterion:") }}
+
+{{ exercise_prompt }}</pre>
+  <button type="button" class="copy" data-copy="exercise-template">{{ _("Copy") }}</button>
+
+  <h2 id="ghostype">{{ _("One shortcut per step with GhosType") }}</h2>
+  <p>{{ _("GhosType is a free Chrome extension that types a saved prompt into ChatGPT when you type its shortcut.") }}</p>
+  <a class="cta" href="{{ ghostype }}">{{ _("Install GhosType from the Chrome Web Store") }}</a>
+  <ol>
+    <li>{{ _("Install it, then open ChatGPT in Chrome.") }}</li>
+    <li>{{ _("Click the GhosType icon, or press <code>Cmd</code> + <code>.</code> (<code>Ctrl</code> + <code>.</code> on Windows), and add a QuickPrompt: paste a prompt from above and give it the shortcut below.") }}</li>
+    <li>{{ _("In ChatGPT, type the shortcut: it turns into the prompt. <code>Cmd</code> + <code>Z</code> (<code>Ctrl</code> + <code>Z</code>) undoes it.") }}</li>
+  </ol>
+  <table>
+    <tr><th>{{ _("Step") }}</th><th>{{ _("Suggested shortcut") }}</th></tr>
+  {%- for number, name, prompt in steps %}
+    <tr><td>{{ number }} · {{ name }}</td><td><code id="shortcut-{{ number }}">{{ shortcuts[number - 1] }}</code></td></tr>
+  {%- endfor %}
+  </table>
+
+  <h2 id="slides">{{ _("The slides") }}</h2>
+  <p>{{ _("Every slide of the talk. The PowerPoint file also holds the full speaker notes.") }}</p>
+  <a class="cta" href="{{ files.web }}">{{ _("View the slides") }}</a>
+  <a class="cta alt" href="{{ files.pptx }}" download>{{ _("Download PowerPoint") }}</a>
+  <a class="cta alt" href="{{ files.pdf }}" download>{{ _("Download PDF") }}</a>
+  <p>{{ _("Every version, in every language, is on the <a href=\"https://github.com/evanscastonguay/talks/releases\">releases page</a>.") }}</p>
+
+  <h2 id="skills">{{ _("Go further: the full skills") }}</h2>
+  <p>{{ _("Each step also exists as a full skill: six ordered skills that make an AI agent reliable enough for real work. Free and MIT licensed.") }}</p>
+  <blockquote>{{ _("AI doesn't fail because it isn't smart enough. It fails because we don't give it structure.") }}</blockquote>
+
+  <h3>{{ _("The six steps") }}</h3>
+  <p>{{ _("Run them in order, or jump in where you are. Each step hands the AI one thing it was missing.") }}</p>
+  <table>
+    <tr><th>{{ _("Step") }}</th><th>{{ _("What it does") }}</th><th>{{ _("Hands the AI") }}</th></tr>
+  {%- for number, name, prompt in steps %}
+    <tr><td class="step">{{ number }} · {{ name }}</td><td>{{ skill_steps[number - 1][0] }}</td><td>{{ skill_steps[number - 1][1] }}</td></tr>
+  {%- endfor %}
+  </table>
+  <p>{{ _("The magic isn't any single step. Together they force you to <strong>transfer understanding</strong> instead of hoping a prompt lands.") }}</p>
+  <p>{{ _("The same chain works for any complex problem you'd hand a sharp collaborator: strategy, planning, writing, analysis, research. Code is just where the payoff is easiest to see.") }}</p>
+
+  <h3>{{ _("In ChatGPT") }}</h3>
+  <p>{{ _("If your ChatGPT plan offers Skills: download <code>problem-solving-&lt;version&gt;.zip</code> from the latest release, then in ChatGPT choose Skills, Add, Upload from your computer. Start a step by typing <code>@</code> and choosing it.") }}</p>
+  <a class="cta alt" href="https://github.com/evanscastonguay/skills/releases/latest">{{ _("Latest release") }}</a>
+
+  <h3>{{ _("Install in 30 seconds") }}</h3>
+  <pre>claude plugin install problem-solving --marketplace evanscastonguay/skills</pre>
+  <p>{{ _('That is the Claude Code route; start a step with <code>/s1-explore</code>. Codex, Cursor and other agents have their own install in the <a href="https://github.com/evanscastonguay/skills#install">skills README</a>. They sort <code>s1</code>…<code>s6</code> in your skill picker, so the order is always in front of you.') }}</p>
+  <a class="cta" href="https://github.com/evanscastonguay/skills">{{ _("Get it on GitHub") }}</a>
+
+  <footer>
+    {{ _('Built by Evans Castonguay. MIT licensed: use it, fork it, ship it. Run a real problem through it and <a href="https://github.com/evanscastonguay/skills/issues">tell me what worked</a>.') }}
+  </footer>
+
+</div>
+<script>
+  // Copies the text of the element a button names; works without the Clipboard API too.
+  const copied = {{ _("Copied") | tojson }};
+  document.querySelectorAll("button[data-copy]").forEach((button) => {
+    const label = button.textContent;
+    button.addEventListener("click", async () => {
+      const text = document.getElementById(button.dataset.copy).textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.append(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      button.textContent = copied;
+      button.classList.add("done");
+      setTimeout(() => { button.textContent = label; button.classList.remove("done"); }, 2000);
+    });
+  });
+</script>
+</body>
+</html>

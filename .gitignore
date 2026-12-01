@@ -1,3 +1,5 @@
 dist/
 _site/
 presentation/*-web.pdf
+__pycache__/
+.pytest_cache/
