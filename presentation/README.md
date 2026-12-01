@@ -7,6 +7,13 @@ A French talk (about 60 minutes, 32 slides) by Evans Castonguay for Master's stu
 | [resoudre-des-problemes-avec-un-agent-ia-evans-castonguay.pptx](resoudre-des-problemes-avec-un-agent-ia-evans-castonguay.pptx) | Editable slides, with the full speaker script in the notes |
 | [resoudre-des-problemes-avec-un-agent-ia-evans-castonguay.pdf](resoudre-des-problemes-avec-un-agent-ia-evans-castonguay.pdf) | The same slides as a PDF, to read or share |
 
+## View or download
+
+- **In the browser**: [lighter PDF](https://evanscastonguay.github.io/talks/presentation/resoudre-des-problemes-avec-un-agent-ia-evans-castonguay-web.pdf), about 8 MB, for phones.
+- **Latest release**: [PowerPoint](https://github.com/evanscastonguay/talks/releases/latest/download/resoudre-des-problemes-avec-un-agent-ia-evans-castonguay.pptx), [PDF](https://github.com/evanscastonguay/talks/releases/latest/download/resoudre-des-problemes-avec-un-agent-ia-evans-castonguay.pdf). Earlier versions are on the [releases page](https://github.com/evanscastonguay/talks/releases).
+
+Changing either file on `main` publishes a new release (`.github/workflows/release-slides.yml`) and rebuilds the lighter PDF on the site (`.github/workflows/pages.yml`).
+
 ## Structure
 
 1. **Les types d'IA**: four nested circles (AI, machine learning, deep learning, generative AI), and where ChatGPT fits.
