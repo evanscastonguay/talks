@@ -8,6 +8,8 @@ English is the only language anyone edits. Each other language is built from the
 | --- | --- |
 | `talks/<talk>/deck.pptx` | The English Deck source, slides and speaker notes |
 | `talks/<talk>/translations/<language>/deck.json` | Its translation file for one language, for example `fr` |
+| `talks/<talk>/page.html` | The English Attendee page template; each string to translate is written `_("English text")` |
+| `talks/<talk>/translations/<language>/page.json` | The page's translation file for one language, in the same form as `deck.json` |
 | `talks/<talk>/translations/<language>/pictures/<name>` | A replacement for one picture of the Deck source in that language (optional) |
 | `talks/<talk>/attendee-pages.json` | The languages of the talk and the address of each one's Attendee page, which the closing slide's first QR code opens |
 | `talks/<talk>/pdf/<language>/<talk>.pdf` | Each language's full PDF, exported by PowerPoint (see below) |
@@ -16,7 +18,7 @@ English is the only language anyone edits. Each other language is built from the
 
 Labels belong in the slide's text boxes, over the picture, so they are translated with the text. When a picture itself has words in it, give it a replacement per language: save the translated picture as `translations/<language>/pictures/<name>`, where `<name>` is the picture's file name inside the PPTX (`ppt/media/image2.png`, for example; unzip the Deck source to see them). The build puts it in place of the English picture for that language only. A picture without a replacement stays the English one. The build fails and names any replacement whose picture the Deck source no longer has, for example after PowerPoint renumbered its pictures.
 
-## After changing the English Deck
+## After changing the English Deck or the Attendee page
 
 Run, for each language:
 
@@ -24,11 +26,15 @@ Run, for each language:
 python scripts/translate.py talks/solving-problems-with-an-ai-agent fr
 ```
 
-It prints the **missing** strings (new or changed English, each with its slide and paragraph) and the **stale** ones (English that is gone, with its old translation as a hint). It writes each missing string into the translation file with the value `null` and removes the stale ones. Then hand it to an agent with this request:
+For the Deck (`deck.json`) and then the Attendee page (`page.json`), it prints the **missing** strings (new or changed English, each with its slide and paragraph, or `page`) and the **stale** ones (English that is gone, with its old translation as a hint). It writes each missing string into its translation file with the value `null` and removes the stale ones. Then hand it to an agent with this request:
 
-> Fill in every `null` in `talks/solving-problems-with-an-ai-agent/translations/fr/deck.json` with its French translation. Use the output of `python scripts/translate.py` for each string's slide and paragraph, and reuse the wording of the stale translations it lists where the meaning is unchanged. Keep the tone, length and typography of the existing French entries, since each string must fit the same box on the slide. Change nothing else, then run `python scripts/translate.py --check talks/solving-problems-with-an-ai-agent fr` and `python -m pytest`.
+> Fill in every `null` in `talks/solving-problems-with-an-ai-agent/translations/fr/deck.json` and `page.json` with its French translation. Use the output of `python scripts/translate.py` for each string's slide and paragraph, and reuse the wording of the stale translations it lists where the meaning is unchanged. Keep the tone, length and typography of the existing French entries, since each Deck string must fit the same box on the slide; keep the words the Deck uses (a prompt is a « demande »). Keep every HTML tag of a page string, translating only the words. Change nothing else, then run `python scripts/translate.py --check talks/solving-problems-with-an-ai-agent fr` and `python -m pytest`.
 
-Review the diff of the translation file, then commit it with the English change. A new language starts the same way: the command creates the file with every string set to `null`.
+Review the diff of the translation files, then commit them with the English change. A new language starts the same way: the command creates the files with every string set to `null`. Add the language's name, written in that language, to `language_names` at the top of `page.html`, and its Attendee page address to `attendee-pages.json`.
+
+## The Attendee page
+
+`page.html` is a Jinja template. Only the strings written `_("...")` are translated. The six step prompts and the exercise are not in it: the build takes them from the language's built Deck (the step slides and the exercise slide), so the page always has the slides' exact wording. The GhosType link is the closing slide's second QR code. `python scripts/publish.py build <site>` builds every language at the folder of its Attendee page address, and `python scripts/publish.py check <site>` fails, listing them, on a missing output or a link to a file the site does not have.
 
 ## The translation file
 
@@ -55,6 +61,7 @@ For each language it builds the PPTX, has PowerPoint save it as PDF and writes `
 
 ## Checks
 
-- `python scripts/translate.py --check <talk> <language>` changes nothing and exits 1 if any string is missing or stale.
-- `python scripts/build.py <talk> <language> <out>` fails and names each English string the translation file lacks. It also fails, naming the export command, when a committed PDF was not exported from the current sources. `all` instead of a language builds every language into `<out>/<language>/`.
+- `python scripts/translate.py --check <talk> <language>` changes nothing and exits 1 if any string of the Deck or the Attendee page is missing or stale.
+- `python scripts/build.py <talk> <language> <out>` fails and names each English string a translation file lacks. It also fails, naming the export command, when a committed PDF was not exported from the current sources. `all` instead of a language builds every language into `<out>/<language>/`.
 - The tests run these checks on every pull request (`.github/workflows/tests.yml`) and upload every language's output folder as the `decks` artifact. `python -m pytest -m powerpoint` runs the export command's own test, on a Mac with PowerPoint only.
+- The Pages workflow (`.github/workflows/pages.yml`) builds every language and runs `python scripts/publish.py check` before and after Jekyll; pull requests build without deploying.

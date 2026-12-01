@@ -77,11 +77,11 @@ def test_the_closing_page_opens_the_attendee_page_then_ghostype(lang):
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_the_output_folder_has_the_pptx_the_pdf_and_a_light_pdf(lang, tmp_path):
+def test_the_output_folder_has_the_pptx_the_pdf_a_light_pdf_and_the_attendee_page(lang, tmp_path):
     out = build.build_outputs(TALK, lang, tmp_path / lang)
 
     assert sorted(f.name for f in out.iterdir()) == [
-        f"{TALK.name}-web.pdf", f"{TALK.name}.pdf", f"{TALK.name}.pptx",
+        "index.html", f"{TALK.name}-web.pdf", f"{TALK.name}.pdf", f"{TALK.name}.pptx",
     ]
     full = pymupdf.open(out / f"{TALK.name}.pdf")
     light = pymupdf.open(out / f"{TALK.name}-web.pdf")

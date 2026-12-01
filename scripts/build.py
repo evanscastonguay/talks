@@ -17,6 +17,9 @@ every language:
   closing slide's first QR code opens that language's Attendee page.
 - <talk>.pdf: the committed full PDF.
 - <talk>-web.pdf: a light copy of it for phones.
+- index.html: the Attendee page, from the English template page.html and
+  translations/<language>/page.json, with the step prompts and the exercise
+  taken from this language's built Deck (see page.py).
 
 A picture with words in it may have a replacement in one language:
 translations/<language>/pictures/<name> replaces the Deck source's picture of
@@ -31,10 +34,12 @@ sources (each PDF records a fingerprint of them).
 import hashlib
 import io
 import json
+import posixpath
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 import cv2
 import numpy as np
@@ -42,6 +47,7 @@ import pymupdf
 import segno
 
 import deck_text
+import page
 
 # Today's QR code style: navy on white, error level M, 24 px modules, 4-module border.
 QR_STYLE = {"scale": 24, "border": 4, "dark": "#10233F", "light": "#FFFFFF"}
@@ -195,17 +201,60 @@ def check_pdf(talk, lang):
     return pdf
 
 
+def closing_qr_addresses(deck):
+    """The addresses the QR codes on a built Deck's closing slide open, in shape order."""
+    out = []
+    for _, data in deck_text.last_slide_pictures(deck):
+        image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        text = cv2.QRCodeDetector().detectAndDecode(image)[0] if image is not None else ""
+        if text:
+            out.append(text)
+    return out
+
+
+def attendee_page_links(talk, lang):
+    """Each language of the talk as {code, address, href}, href relative to lang's Attendee page."""
+    here = urlparse(attendee_page(talk, lang)).path
+    out = []
+    for code in languages(talk):
+        address = attendee_page(talk, code)
+        there = urlparse(address).path
+        href = posixpath.relpath(there, here) + ("/" if there.endswith("/") else "")
+        out.append({"code": code, "address": address, "href": href})
+    return out
+
+
 def build_outputs(talk, lang, out):
-    """A language's output folder: <talk>.pptx, the full <talk>.pdf and the light <talk>-web.pdf."""
+    """A language's output folder.
+
+    <talk>.pptx, the full <talk>.pdf, the light <talk>-web.pdf and
+    index.html, the Attendee page, whose prompts and exercise come from the
+    built Deck and whose GhosType link is the closing slide's second QR code.
+    """
     talk, out = Path(talk), Path(out)
     pdf = check_pdf(talk, lang)
-    build(talk, lang, out)
+    page.translations(talk, lang)  # fails before anything is written
+    deck = build(talk, lang, out)
     shutil.copyfile(pdf, out / pdf.name)
+    web = out / f"{talk.name}-web.pdf"
     subprocess.run(
-        [sys.executable, str(Path(__file__).with_name("build-web-pdf.py")),
-         str(out / pdf.name), str(out / f"{talk.name}-web.pdf")],
+        [sys.executable, str(Path(__file__).with_name("build-web-pdf.py")), str(out / pdf.name), str(web)],
         check=True, stdout=subprocess.DEVNULL,
     )
+    instructions, exercise_prompt = page.exercise(deck)
+    address = attendee_page(talk, lang)
+    ghostype = [a for a in closing_qr_addresses(deck) if a != address]
+    if len(ghostype) != 1:
+        raise ValueError(f"{deck}: expected the GhosType QR code beside the Attendee page's on the closing slide")
+    page.render(talk, lang, out, {
+        "address": address,
+        "languages": attendee_page_links(talk, lang),
+        "steps": page.steps(deck),
+        "exercise": instructions,
+        "exercise_prompt": exercise_prompt,
+        "ghostype": ghostype[0],
+        "files": {"web": web.name, "pptx": deck.name, "pdf": pdf.name},
+    })
     return out
 
 
@@ -217,6 +266,10 @@ class StalePdf(Exception):
         )
 
 
+# The failures a build reports by name, without a traceback.
+BUILD_ERRORS = (MissingTranslations, UnknownPictures, StalePdf, page.MissingPageTranslations)
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
@@ -224,7 +277,7 @@ def main():
     try:
         for each in languages(talk) if lang == "all" else [lang]:
             print(build_outputs(talk, each, out / each if lang == "all" else out))
-    except (MissingTranslations, UnknownPictures, StalePdf) as error:
+    except BUILD_ERRORS as error:
         sys.exit(str(error))
 
 

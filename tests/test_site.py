@@ -1,0 +1,83 @@
+"""The published site: every language's folder at its Attendee page address, and the checks the Pages workflow runs."""
+import shutil
+import subprocess
+import sys
+from urllib.parse import urlparse
+
+import pytest
+from conftest import ROOT
+
+import build
+
+TALK = ROOT / "talks" / "solving-problems-with-an-ai-agent"
+NAMES = ["index.html", f"{TALK.name}.pptx", f"{TALK.name}.pdf", f"{TALK.name}-web.pdf"]
+
+
+def publish(*args):
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "publish.py"), *map(str, args)],
+        capture_output=True, text=True,
+    )
+
+
+@pytest.fixture(scope="module")
+def site(tmp_path_factory):
+    out = tmp_path_factory.mktemp("site") / "site"
+    result = publish("build", out)
+    assert result.returncode == 0, result.stderr
+    return out
+
+
+@pytest.fixture
+def copy(site, tmp_path):
+    """A copy of the built site to break."""
+    return shutil.copytree(site, tmp_path / "site")
+
+
+def test_each_language_is_published_at_its_attendee_page_address(site):
+    assert urlparse(build.attendee_page(TALK, "en")).path == "/talks/en/"
+    assert urlparse(build.attendee_page(TALK, "fr")).path == "/talks/fr/"
+    for lang in ("en", "fr"):
+        assert sorted(f.name for f in (site / lang).iterdir()) == sorted(NAMES)
+
+
+def test_the_site_root_redirects_to_the_english_page(site):
+    root = (site / "index.html").read_text()
+
+    assert '<meta http-equiv="refresh" content="0; url=en/">' in root
+    assert 'href="en/"' in root
+
+
+def test_the_built_site_passes_the_check(site):
+    result = publish("check", site)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_the_check_fails_on_a_link_to_a_file_that_does_not_exist(copy):
+    page = copy / "fr" / "index.html"
+    page.write_text(page.read_text().replace(f'href="{TALK.name}.pptx"', 'href="slides.pptx"'))
+
+    result = publish("check", copy)
+
+    assert result.returncode == 1
+    assert "fr/index.html" in result.stdout and "slides.pptx" in result.stdout
+
+
+def test_the_check_fails_on_a_link_to_a_language_that_is_not_there(copy):
+    page = copy / "en" / "index.html"
+    page.write_text(page.read_text().replace('href="../fr/"', 'href="../de/"'))
+
+    result = publish("check", copy)
+
+    assert result.returncode == 1
+    assert "en/index.html" in result.stdout and "../de/" in result.stdout
+
+
+def test_the_check_fails_when_a_language_lacks_an_output(copy):
+    (copy / "fr" / f"{TALK.name}-web.pdf").unlink()
+
+    result = publish("check", copy)
+
+    assert result.returncode == 1
+    assert f"fr/{TALK.name}-web.pdf" in result.stdout

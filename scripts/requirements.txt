@@ -1,4 +1,6 @@
+jinja2==3.1.6
 lxml==6.2.1
+markupsafe==3.0.4
 numpy==2.5.5
 opencv-python-headless==5.1.0.95
 pillow==13.0.0
