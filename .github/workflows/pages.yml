@@ -1,6 +1,11 @@
-# Publishes the site at https://evanscastonguay.github.io/talks/ with the same
-# Jekyll build GitHub Pages used before, plus a light <deck>-web.pdf next to
-# each deck for reading in a browser. Pull requests build without deploying.
+# Publishes the site at https://evanscastonguay.github.io/talks/. Every
+# language of every talk gets its folder at its Attendee page address (en/,
+# fr/): the Attendee page, the PPTX, the full PDF and a light PDF for phones.
+# The site root redirects to the English page. The other pages (talk.md,
+# training/, presentation/) go through the same Jekyll build GitHub Pages
+# used before. The build fails when a language lacks an output or a page
+# links to a file of the site that does not exist. Pull requests build and
+# check without deploying.
 name: Pages
 
 on:
@@ -27,22 +32,32 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r scripts/requirements.txt
-      # Written into presentation/ so Jekyll copies them into the site.
-      - name: Build the light PDFs
+      # Written into presentation/ so Jekyll copies them into the site, until
+      # the French files there are retired.
+      - name: Build the light PDFs of presentation/
         run: |
           for pdf in presentation/*.pdf; do
             case "$pdf" in *-web.pdf) continue ;; esac
             python scripts/build-web-pdf.py "$pdf" "${pdf%.pdf}-web.pdf"
           done
+      - name: Build every language
+        run: python scripts/publish.py build "$RUNNER_TEMP/pages"
+      - name: Check every language's outputs and links
+        run: python scripts/publish.py check "$RUNNER_TEMP/pages"
       # Sources and test fixtures (including the French deck as presented)
-      # are not published.
-      - name: Keep sources and tests out of the site
-        run: rm -rf talks tests
+      # are not published; the talks folder is kept aside for the last check.
+      - name: Put the built pages in the site, without sources and tests
+        run: |
+          cp -R talks "$RUNNER_TEMP/talks"
+          rm -rf talks tests
+          cp -R "$RUNNER_TEMP/pages/." .
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
         with:
           source: ./
           destination: ./_site
+      - name: Check the site Jekyll made
+        run: python scripts/publish.py check _site --talks "$RUNNER_TEMP/talks"
       - uses: actions/upload-pages-artifact@v3
 
   deploy:

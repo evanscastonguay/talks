@@ -1,5 +1,6 @@
 """The translation process, tested through its documented command."""
 import json
+import shutil
 import subprocess
 import sys
 
@@ -8,6 +9,8 @@ from conftest import ROOT, deck_text
 from test_build_deck import edit_english
 
 import build
+
+TALK = ROOT / "talks" / "solving-problems-with-an-ai-agent"
 
 
 def translate(*args):
@@ -56,6 +59,31 @@ def test_check_passes_on_a_complete_translation(talk):
     result = translate("--check", talk, "fr")
 
     assert result.returncode == 0, result.stdout
+
+
+def edit_page(talk, old, new):
+    """Change one string of the English Attendee page template."""
+    template = talk / "page.html"
+    template.write_text(template.read_text().replace(f'_("{old}")', f'_("{new}")'))
+
+
+def test_a_changed_page_string_is_listed_and_left_for_an_agent(tmp_path):
+    talk = shutil.copytree(TALK, tmp_path / TALK.name)
+    edit_page(talk, "Copy", "Copy the prompt")
+    file = talk / "translations" / "fr" / "page.json"
+
+    check = translate("--check", talk, "fr")
+    result = translate(talk, "fr")
+
+    assert check.returncode == 1
+    assert "page.json" in check.stdout and "Copy the prompt" in check.stdout
+    assert result.returncode == 0, result.stderr
+    assert "Copier" in result.stdout  # the stale string's old French, as a hint
+    entries = json.loads(file.read_text())
+    assert entries["Copy the prompt"] is None
+    assert "Copy" not in entries
+    # The Deck's translation file is left as it was.
+    assert translate("--check", talk, "fr").stdout.count("deck.json: 0 missing, 0 stale") == 1
 
 
 COMMITTED = [
