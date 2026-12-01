@@ -26,7 +26,8 @@ import build
 
 APP = "Microsoft PowerPoint"
 CONTAINER = Path.home() / "Library/Containers/com.microsoft.Powerpoint/Data"
-OPEN_TIMEOUT = 180  # seconds; a cold start took about 35
+OPEN_TIMEOUT = 180  # seconds for PowerPoint to open a file; a cold start took about 35
+NO_ANSWER = 60  # seconds PowerPoint may go without answering before the command gives up
 
 
 def osascript(*lines, timeout=60):
@@ -60,17 +61,49 @@ def opened_as(pptx):
     return None
 
 
+def not_answering():
+    return sys.exit(
+        f"PowerPoint has not answered for {NO_ANSWER} s. A dialog is probably open in it "
+        "(a prompt, an add-in or a macro): bring PowerPoint to the front, close the dialog, "
+        "and run this command again."
+    )
+
+
+def answers():
+    """Whether PowerPoint answers a simple AppleScript request within a few seconds."""
+    try:
+        osascript("count presentations", timeout=8)
+        return True
+    except (RuntimeError, subprocess.TimeoutExpired):
+        return False
+
+
+def check_answering():
+    """Before opening anything: a running PowerPoint must answer within NO_ANSWER seconds."""
+    if subprocess.run(["pgrep", "-xq", APP]).returncode:
+        return  # not running: `open` starts it
+    deadline = time.monotonic() + NO_ANSWER
+    while not answers():
+        if time.monotonic() > deadline:
+            not_answering()
+        time.sleep(2)
+
+
 def export(pptx, pdf):
     """Has PowerPoint save pptx (inside its container) as pdf, then closes it."""
+    check_answering()
     subprocess.run(["open", "-a", APP, str(pptx)], check=True)
     deadline = time.monotonic() + OPEN_TIMEOUT
+    last_answer = time.monotonic()  # a cold start takes about 35 s before it answers
     while True:
         try:
             name = opened_as(pptx)
             if name:
                 break
+            last_answer = time.monotonic()
         except (RuntimeError, subprocess.TimeoutExpired):
-            pass  # PowerPoint is starting, or busy
+            if time.monotonic() - last_answer > NO_ANSWER:
+                not_answering()
         if time.monotonic() > deadline:
             sys.exit(f"PowerPoint did not open {pptx} within {OPEN_TIMEOUT} s; "
                      "close any dialog left open in PowerPoint and run again")

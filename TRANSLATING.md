@@ -51,7 +51,7 @@ PowerPoint, the app the Deck is made in, makes each language's full PDF. GitHub'
 python scripts/export-pdfs.py talks/solving-problems-with-an-ai-agent
 ```
 
-For each language it builds the PPTX, has PowerPoint save it as PDF and writes `talks/<talk>/pdf/<language>/<talk>.pdf`, recording a fingerprint of the sources in the PDF. It opens and closes only its own copies and never quits PowerPoint; it waits while PowerPoint is busy (a dialog left open in PowerPoint blocks it). Add language codes after the talk to export only those. CI checks each committed PDF's fingerprint against the current sources and builds the light PDF from it.
+For each language it builds the PPTX, has PowerPoint save it as PDF and writes `talks/<talk>/pdf/<language>/<talk>.pdf`, recording a fingerprint of the sources in the PDF. It opens and closes only its own copies and never quits PowerPoint; if PowerPoint does not answer for 60 seconds (a dialog left open in it blocks it), it stops and says so. Add language codes after the talk to export only those. CI checks each committed PDF's fingerprint against the current sources and builds the light PDF from it.
 
 ## Checks
 
