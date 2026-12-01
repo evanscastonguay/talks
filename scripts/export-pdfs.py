@@ -27,7 +27,8 @@ import build
 APP = "Microsoft PowerPoint"
 CONTAINER = Path.home() / "Library/Containers/com.microsoft.Powerpoint/Data"
 OPEN_TIMEOUT = 180  # seconds for PowerPoint to open a file; a cold start took about 35
-NO_ANSWER = 60  # seconds PowerPoint may go without answering before the command gives up
+REOPEN_AFTER = 30  # seconds PowerPoint may answer without opening the file before it is asked again
+NO_ANSWER = 60 # seconds PowerPoint may go without answering before the command gives up
 
 
 def osascript(*lines, timeout=60):
@@ -79,31 +80,41 @@ def answers():
 
 
 def check_answering():
-    """Before opening anything: a running PowerPoint must answer within NO_ANSWER seconds."""
+    """Before opening anything: a running PowerPoint must answer within NO_ANSWER seconds.
+
+    Returns whether PowerPoint was running already.
+    """
     if subprocess.run(["pgrep", "-xq", APP]).returncode:
-        return  # not running: `open` starts it
+        return False  # not running: `open` starts it
     deadline = time.monotonic() + NO_ANSWER
     while not answers():
         if time.monotonic() > deadline:
             not_answering()
         time.sleep(2)
+    return True
 
 
 def export(pptx, pdf):
     """Has PowerPoint save pptx (inside its container) as pdf, then closes it."""
     check_answering()
+    # Starting PowerPoint or loading the deck can keep it silent for a while.
     subprocess.run(["open", "-a", APP, str(pptx)], check=True)
-    deadline = time.monotonic() + OPEN_TIMEOUT
-    last_answer = time.monotonic()  # a cold start takes about 35 s before it answers
+    start = last_open = time.monotonic()
+    deadline = start + OPEN_TIMEOUT
     while True:
         try:
             name = opened_as(pptx)
             if name:
                 break
-            last_answer = time.monotonic()
+            state = "answers, not open yet"
+            if time.monotonic() - last_open > REOPEN_AFTER:
+                # PowerPoint answers but sometimes drops the open request: ask again.
+                subprocess.run(["open", "-a", APP, str(pptx)], check=True)
+                last_open = time.monotonic()
+                state = "answers, asked to open again"
         except (RuntimeError, subprocess.TimeoutExpired):
-            if time.monotonic() - last_answer > NO_ANSWER:
-                not_answering()
+            state = "busy"
+        print(f"  {time.monotonic() - start:.0f} s: PowerPoint {state}", file=sys.stderr, flush=True)
         if time.monotonic() > deadline:
             sys.exit(f"PowerPoint did not open {pptx} within {OPEN_TIMEOUT} s; "
                      "close any dialog left open in PowerPoint and run again")
