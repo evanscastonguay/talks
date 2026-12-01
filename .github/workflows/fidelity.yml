@@ -10,6 +10,7 @@ on:
     paths:
       - "presentation/**"
       - "scripts/**"
+      - "tests/**"
       - ".github/workflows/fidelity.yml"
   workflow_dispatch:
 
@@ -30,8 +31,6 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -r scripts/requirements.txt
-      - name: Test the comparison script
-        run: python -m unittest discover -v scripts/tests
       # The DMG (about 300 MB) is pinned to LO_VERSION, downloaded from a TDF
       # mirror with retries, checked against TDF's SHA-256 and cached between
       # runs; the Homebrew cask is the fallback.

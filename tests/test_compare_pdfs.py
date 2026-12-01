@@ -1,6 +1,6 @@
 """Tests for scripts/compare-pdfs.py, driven through its command line.
 
-Run: python -m unittest discover scripts/tests
+Run: python -m pytest tests/test_compare_pdfs.py
 """
 import json
 import subprocess
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pymupdf
 
-SCRIPT = Path(__file__).resolve().parents[1] / "compare-pdfs.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "compare-pdfs.py"
 
 
 def make_pdf(path, pages, dx=0, dy=0, font="helv"):

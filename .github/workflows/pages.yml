@@ -34,6 +34,10 @@ jobs:
             case "$pdf" in *-web.pdf) continue ;; esac
             python scripts/build-web-pdf.py "$pdf" "${pdf%.pdf}-web.pdf"
           done
+      # Sources and test fixtures (including the French deck as presented)
+      # are not published.
+      - name: Keep sources and tests out of the site
+        run: rm -rf talks tests
       - uses: actions/configure-pages@v5
       - uses: actions/jekyll-build-pages@v1
         with:
