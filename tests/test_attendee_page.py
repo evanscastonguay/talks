@@ -158,6 +158,11 @@ def test_the_slides_are_linked_to_view_and_download(built, lang):
         assert (built[lang] / name).is_file()
 
 
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_the_slides_link_the_talks_releases_for_every_version_and_language(built, lang):
+    assert "https://github.com/evanscastonguay/talks/releases" in page(built, lang).links
+
+
 def test_each_page_links_to_the_other_language(built):
     assert page(built, "en").lang == "en" and page(built, "fr").lang == "fr"
     assert "../fr/" in page(built, "en").links

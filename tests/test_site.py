@@ -74,6 +74,23 @@ def test_the_check_fails_on_a_link_to_a_language_that_is_not_there(copy):
     assert "en/index.html" in result.stdout and "../de/" in result.stdout
 
 
+def test_the_old_landing_page_of_the_french_deck_redirects_to_the_french_page(site):
+    old = (site / "presentation" / "index.html").read_text()
+
+    assert '<meta http-equiv="refresh" content="0; url=../fr/">' in old
+    assert '<link rel="canonical" href="https://evanscastonguay.github.io/talks/fr/">' in old
+    assert sorted(p.name for p in (site / "presentation").iterdir()) == ["index.html"]
+
+
+def test_the_check_fails_when_the_old_landing_page_leads_nowhere(copy):
+    shutil.rmtree(copy / "fr")
+
+    result = publish("check", copy)
+
+    assert result.returncode == 1
+    assert "presentation/index.html links to ../fr/" in result.stdout
+
+
 def test_the_check_fails_when_a_language_lacks_an_output(copy):
     (copy / "fr" / f"{TALK.name}-web.pdf").unlink()
 
