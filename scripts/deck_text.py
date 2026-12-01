@@ -17,6 +17,7 @@ and every paragraph the run appears in must be listed.
 import json
 import posixpath
 import zipfile
+from pathlib import Path
 
 from lxml import etree
 
@@ -99,8 +100,18 @@ def needed_keys(path):
     return keys
 
 
-def write_deck(src, dst, rewrite):
-    """Copy a PPTX, passing each slide and notes part's XML root through rewrite(location, root)."""
+def pictures(path):
+    """The names of a deck's pictures, as in its ppt/media folder (for example image2.png)."""
+    with zipfile.ZipFile(path) as zf:
+        return {Path(n).name for n in zf.namelist() if n.startswith("ppt/media/")}
+
+
+def write_deck(src, dst, rewrite, pictures=None):
+    """Copy a PPTX, passing each slide and notes part's XML root through rewrite(location, root).
+
+    pictures maps a picture name (see pictures()) to the bytes that replace it.
+    """
+    pictures = pictures or {}
     with zipfile.ZipFile(src) as zin:
         parts = dict((part, location) for location, part in text_parts(zin))
         with zipfile.ZipFile(dst, "w") as zout:
@@ -110,6 +121,8 @@ def write_deck(src, dst, rewrite):
                     root = etree.fromstring(data)
                     rewrite(parts[info.filename], root)
                     data = etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+                elif info.filename.startswith("ppt/media/") and Path(info.filename).name in pictures:
+                    data = pictures[Path(info.filename).name]
                 zout.writestr(info, data)
 
 
