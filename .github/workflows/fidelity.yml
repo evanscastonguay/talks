@@ -31,9 +31,25 @@ jobs:
       - run: pip install -r scripts/requirements.txt
       - name: Test the comparison script
         run: python -m unittest discover -v scripts/tests
+      # The download (about 400 MB) sometimes drops mid-way: keep it in a cache
+      # between runs and retry.
+      - id: brew
+        run: echo "cache=$(brew --cache)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.brew.outputs.cache }}/downloads
+          key: libreoffice-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/fidelity.yml') }}
+          restore-keys: libreoffice-${{ runner.os }}-${{ runner.arch }}-
       - name: Install LibreOffice
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_CURL_RETRIES: "5"
         run: |
-          brew install --cask libreoffice
+          for try in 1 2 3; do
+            brew install --cask libreoffice && break
+            [ "$try" = 3 ] && exit 1
+            echo "Retrying the LibreOffice install ($try failed)"
+          done
           /Applications/LibreOffice.app/Contents/MacOS/soffice --version
       - name: Check the deck's fonts are installed
         run: |
