@@ -1,0 +1,62 @@
+# Publishes the decks in presentation/ as a GitHub release whenever they change
+# on main: the PDF, the PPTX and a light <deck>-web.pdf. The newest copy is
+# always at releases/latest/download/<file>. Pull requests build the files as a
+# workflow artifact without releasing; run it by hand with "publish" to
+# release the current decks.
+name: Release slides
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "presentation/*.pdf"
+      - "presentation/*.pptx"
+  pull_request:
+    paths:
+      - "presentation/**"
+      - "scripts/**"
+      - ".github/workflows/release-slides.yml"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release (main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-slides
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r scripts/requirements.txt
+      - run: bash scripts/build-slides.sh dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: slides
+          path: dist/
+      - name: Publish the release
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(date -u +%Y-%m-%d)
+          tag="slides-$day"
+          n=2
+          while gh release view "$tag" >/dev/null 2>&1; do
+            tag="slides-$day.$n"
+            n=$((n + 1))
+          done
+          gh release create "$tag" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Slides $tag" \
+            --notes "Slides as of ${GITHUB_SHA::7}. Files ending in -web.pdf are lighter copies for phones and browsers."

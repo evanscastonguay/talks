@@ -1,0 +1,53 @@
+# Publishes the site at https://evanscastonguay.github.io/talks/ with the same
+# Jekyll build GitHub Pages used before, plus a light <deck>-web.pdf next to
+# each deck for reading in a browser. Pull requests build without deploying.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r scripts/requirements.txt
+      # Written into presentation/ so Jekyll copies them into the site.
+      - name: Build the light PDFs
+        run: |
+          for pdf in presentation/*.pdf; do
+            case "$pdf" in *-web.pdf) continue ;; esac
+            python scripts/build-web-pdf.py "$pdf" "${pdf%.pdf}-web.pdf"
+          done
+      - uses: actions/configure-pages@v5
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
