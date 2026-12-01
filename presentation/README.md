@@ -17,7 +17,7 @@ A French talk (about 60 minutes, 32 slides) by Evans Castonguay for Master's stu
 
 The two QR codes on the closing slide open:
 
-- this repository: https://github.com/evanscastonguay/agentic-problem-solving
+- the skills, with install steps for ChatGPT and other agents: https://github.com/evanscastonguay/skills
 - the GhosType QuickPrompts Chrome extension: https://chromewebstore.google.com/detail/ghostype-quickprompts-for/oigaibkppeamhdagigbnleokjolbdmfa
 
 ## Notes
