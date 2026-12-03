@@ -37,20 +37,46 @@ def test_french_build_has_the_text_of_the_presented_french_deck_but_its_new_titl
     built, presented = deck_text(out), deck_text(PRESENTED_FR)
     assert len(built) == len(presented) == 32
     for number, (b, p) in enumerate(zip(built, presented), 1):
-        assert b["notes"] == p["notes"], f"slide {number} notes"
+        if number != 32:
+            assert b["notes"] == p["notes"], f"slide {number} notes"
         if number not in (1, 32):
             assert b["slide"] == p["slide"], f"slide {number}"
     # Title: the presented text, then the Attendee page QR code's caption and address.
     assert written(built[0]["slide"]) == written(presented[0]["slide"]) + [
         "Diapos et demandes", ATTENDEE_PAGES["fr"],
     ]
-    # Closing: the Walkthrough's address replaces the labels of the two presented QR codes.
+    # Closing: the presented closing line, the GhosType pitch, and the Walkthrough's address
+    # in place of the labels of the two presented QR codes.
     assert written(built[-1]["slide"]) == [
         "Transmettez votre\x0bcompréhension.",
         "Obtenez des résultats.",
+        "GhosType — extension Chrome gratuite.",
+        "Les six étapes déjà intégrées : tapez /s2-clarify.",
+        "Tous les forfaits ChatGPT, même gratuit.",
         WALKTHROUGHS["fr"],
         "Merci à C. Dufort, G. Ing, W. Bille, M.-M. Corrigan et G. Mathias",
     ]
+    # Its notes: the pitch and the live-demo script in place of the presented notes about
+    # the two QR codes, then the presented thanks and conclusion.
+    assert built[-1]["notes"] == presented[-1]["notes"][:1] + [
+        "Les six étapes de ce soir sont déjà intégrées dans GhosType, une extension Chrome gratuite. "
+        "Elle fonctionne avec tous les forfaits ChatGPT, même gratuit; les Skills de ChatGPT sont "
+        "réservées aux forfaits Business, Enterprise, Healthcare et Edu.",
+        "",
+        "DÉMO EN DIRECT. Avant la présentation : Chrome avec GhosType installé, une nouvelle "
+        "conversation ChatGPT et le PDF de cette présentation prêt à joindre.",
+        "Joignez le PDF et tapez : « Réponds en français. Je veux une fiche synthèse de cette "
+        "présentation. »",
+        "/s1-explore, Entrée. Vous décidez : est-ce bien ce que vous vouliez dire? Confirmez ou corrigez.",
+        "/s2-clarify. Répondez aux questions à choix multiples à voix haute, avec la salle. "
+        "Vous décidez : chaque réponse est un choix que l’IA aurait fait en silence.",
+        "/s3-define. Vous décidez : acceptez ou corrigez l’énoncé du problème.",
+        "/s4-solutions. Vous décidez : prenez la solution recommandée ou choisissez-en une autre.",
+        "/s5-plan. Vous décidez : approuvez le plan, ou modifiez-le d’abord.",
+        "/s6-implement. Vous décidez : vérifiez les preuves et les doutes avant de vous fier au résultat.",
+        "Si le réseau tombe, ouvrez docs.ghostype.ca/exemple : la même démarche, déjà faite.",
+        "De retour à cette diapo : scannez le code QR. C’est gratuit, et les six étapes y sont déjà.",
+    ] + presented[-1]["notes"][4:]
 
 
 def edit_english(talk, old, new):
