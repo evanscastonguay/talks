@@ -115,8 +115,10 @@ def test_the_check_fails_when_a_language_lacks_an_output(copy):
 def test_the_site_address_is_the_folder_holding_every_attendee_page(tmp_path):
     talk = tmp_path / "talks" / "a-talk"
     talk.mkdir(parents=True)
-    (talk / "attendee-pages.json").write_text(json.dumps({
-        "en": "https://example.org/slides/en/", "de": "https://example.org/slides/de/",
+    (talk / "addresses.json").write_text(json.dumps({
+        lang: {"attendee page": f"https://example.org/slides/{lang}/", "walkthrough": "https://example.org/try",
+               "ghostype": "https://example.org/ghostype"}
+        for lang in ("en", "de")
     }))
 
     assert publish_module.site_address() == "https://evanscastonguay.github.io/talks/"

@@ -3,7 +3,7 @@
 Usage: python scripts/export-pdfs.py <talk folder> [language ...]
 Example: python scripts/export-pdfs.py talks/solving-problems-with-an-ai-agent
 
-For each language (all of them by default, from attendee-pages.json) it
+For each language (all of them by default, from addresses.json) it
 builds the PPTX with scripts/build.py, has Microsoft PowerPoint save it as
 PDF, records the fingerprint of the sources in the PDF and writes it to
 <talk>/pdf/<language>/<talk>.pdf. Commit the PDFs afterwards: CI cannot run

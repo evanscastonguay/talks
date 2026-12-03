@@ -1,5 +1,6 @@
 """The Attendee page each language's output folder gets, read from the built files."""
 import html
+import json
 import re
 import shutil
 from html.parser import HTMLParser
@@ -262,3 +263,16 @@ def test_a_changed_page_string_stops_the_french_build_and_is_named(tmp_path):
     assert not (tmp_path / "fr").exists()
     # English needs no translation file.
     assert (build.build_outputs(talk, "en", tmp_path / "en") / "index.html").is_file()
+
+
+def test_the_ghostype_install_link_comes_from_the_addresses_file(tmp_path):
+    talk = shutil.copytree(TALK, tmp_path / TALK.name)
+    addresses = json.loads((talk / "addresses.json").read_text())
+    addresses["fr"]["ghostype"] = "https://example.org/ghostype-fr"
+    (talk / "addresses.json").write_text(json.dumps(addresses))
+
+    out = build.build_outputs(talk, "fr", tmp_path / "fr")
+
+    links = Page((out / "index.html").read_text()).links
+    assert "https://example.org/ghostype-fr" in links
+    assert GHOSTYPE not in links
