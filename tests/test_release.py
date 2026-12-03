@@ -1,4 +1,5 @@
 """The release: every language's Deck files, with the language in each name, and what makes one."""
+import json
 import re
 import subprocess
 import sys
@@ -7,7 +8,7 @@ import pymupdf
 import pytest
 import yaml
 from conftest import ROOT
-from test_build_qr import ATTENDEE_PAGES, GHOSTYPE
+from test_build_qr import ATTENDEE_PAGES, WALKTHROUGHS
 from test_pdfs import page_pixels, qr_codes_left_to_right
 
 TALK = "solving-problems-with-an-ai-agent"
@@ -36,11 +37,12 @@ def test_the_release_holds_every_languages_pptx_full_pdf_and_light_pdf_named_by_
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_the_released_pdfs_close_on_their_languages_attendee_page_and_ghostype(assets, lang):
+def test_the_released_pdfs_open_on_their_languages_attendee_page_and_close_on_its_walkthrough(assets, lang):
     for name in (f"{TALK}-{lang}.pdf", f"{TALK}-{lang}-web.pdf"):
         with pymupdf.open(assets / name) as doc:
             assert len(doc) == 32
-            assert qr_codes_left_to_right(page_pixels(doc, 31, 2752)) == [ATTENDEE_PAGES[lang], GHOSTYPE], name
+            assert qr_codes_left_to_right(page_pixels(doc, 0, 2752)) == [ATTENDEE_PAGES[lang]], name
+            assert qr_codes_left_to_right(page_pixels(doc, 31, 2752)) == [WALKTHROUGHS[lang]], name
 
 
 WORKFLOW = ROOT / ".github" / "workflows" / "release-slides.yml"
@@ -80,7 +82,7 @@ T = f"talks/{TALK}"
 
 @pytest.mark.parametrize("path", [
     f"{T}/deck.pptx",
-    f"{T}/attendee-pages.json",
+    f"{T}/addresses.json",
     f"{T}/translations/fr/deck.json",
     f"{T}/translations/fr/pictures/image2.png",
     f"{T}/pdf/en/{TALK}.pdf",
@@ -119,9 +121,11 @@ def test_only_main_publishes_and_pull_requests_build_the_assets():
 def test_the_release_notes_name_each_languages_attendee_page_from_its_addresses(tmp_path):
     talk = tmp_path / "talks" / TALK
     talk.mkdir(parents=True)
-    (talk / "attendee-pages.json").write_text(
-        '{"en": "https://example.org/en/", "fr": "https://example.org/fr/", "de": "https://example.org/de/"}'
-    )
+    (talk / "addresses.json").write_text(json.dumps({
+        lang: {"attendee page": f"https://example.org/{lang}/", "walkthrough": f"https://example.org/try-{lang}",
+               "ghostype": "https://example.org/ghostype"}
+        for lang in ("en", "fr", "de")
+    }))
 
     result = release("notes", "0123456789abcdef", "--talks", tmp_path / "talks")
 

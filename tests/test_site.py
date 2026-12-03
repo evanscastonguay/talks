@@ -38,8 +38,8 @@ def copy(site, tmp_path):
 
 
 def test_each_language_is_published_at_its_attendee_page_address(site):
-    assert urlparse(build.attendee_page(TALK, "en")).path == "/talks/en/"
-    assert urlparse(build.attendee_page(TALK, "fr")).path == "/talks/fr/"
+    assert urlparse(build.attendee_pages(TALK)["en"]).path == "/talks/en/"
+    assert urlparse(build.attendee_pages(TALK)["fr"]).path == "/talks/fr/"
     for lang in ("en", "fr"):
         assert sorted(f.name for f in (site / lang).iterdir()) == sorted(NAMES)
 
@@ -115,8 +115,10 @@ def test_the_check_fails_when_a_language_lacks_an_output(copy):
 def test_the_site_address_is_the_folder_holding_every_attendee_page(tmp_path):
     talk = tmp_path / "talks" / "a-talk"
     talk.mkdir(parents=True)
-    (talk / "attendee-pages.json").write_text(json.dumps({
-        "en": "https://example.org/slides/en/", "de": "https://example.org/slides/de/",
+    (talk / "addresses.json").write_text(json.dumps({
+        lang: {"attendee page": f"https://example.org/slides/{lang}/", "walkthrough": "https://example.org/try",
+               "ghostype": "https://example.org/ghostype"}
+        for lang in ("en", "de")
     }))
 
     assert publish_module.site_address() == "https://evanscastonguay.github.io/talks/"

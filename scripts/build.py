@@ -4,9 +4,9 @@ Usage: python scripts/build.py <talk folder> <language | all> <output folder>
 Example: python scripts/build.py talks/solving-problems-with-an-ai-agent fr dist/fr
          python scripts/build.py talks/solving-problems-with-an-ai-agent all dist
 
-The talk folder holds the English Deck source (deck.pptx), the address of each
-language's Attendee page (attendee-pages.json, which also lists the
-languages), one translation file per language
+The talk folder holds the English Deck source (deck.pptx), each language's
+addresses (addresses.json: its Attendee page, its Walkthrough and the
+GhosType listing; it also lists the languages), one translation file per language
 (translations/<language>/deck.json) and each language's full PDF
 (pdf/<language>/<talk>.pdf, exported by PowerPoint with
 scripts/export-pdfs.py). The output folder gets, under the same names in
@@ -14,7 +14,11 @@ every language:
 
 - <talk>.pptx: the English source for "en", otherwise the source with every
   text run translated and every format property kept. In every language the
-  closing slide's first QR code opens that language's Attendee page.
+  build makes the Deck's two QR codes from that language's addresses and
+  prints each address in the empty text box below its QR code: the title
+  slide's opens the Attendee page, the closing slide's the Walkthrough. The
+  Deck source marks them by shape name (ADDRESS_SHAPES); its own
+  QR code pictures are placeholders that open no address.
 - <talk>.pdf: the committed full PDF.
 - <talk>-web.pdf: a light copy of it for phones.
 - index.html: the Attendee page, from the English template page.html and
@@ -41,8 +45,6 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-import cv2
-import numpy as np
 import pymupdf
 import segno
 
@@ -51,10 +53,16 @@ import page
 
 # Today's QR code style: navy on white, error level M, 24 px modules, 4-module border.
 QR_STYLE = {"scale": 24, "border": 4, "dark": "#10233F", "light": "#FFFFFF"}
+# The Deck source's shapes the build fills in: for each address's key in
+# addresses.json, the name of its QR code picture and of the text box printing it.
+ADDRESS_SHAPES = {
+    "attendee page": ("Attendee page QR code", "Attendee page address"),
+    "walkthrough": ("Walkthrough QR code", "Walkthrough address"),
+}
 # Part of every full PDF's fingerprint. Bump it with any change to how the
 # PPTX is built (this file, deck_text.py, QR_STYLE), so every committed PDF
 # goes stale and is exported again (see TRANSLATING.md, "The PDFs").
-FINGERPRINT_VERSION = "1"
+FINGERPRINT_VERSION = "2"
 FINGERPRINT_PREFIX = "sources-sha256:"
 
 
@@ -94,19 +102,19 @@ def replacement_pictures(talk, lang):
     return replacements
 
 
+def addresses(talk):
+    """{language: {"attendee page", "walkthrough", "ghostype": address}}, English first, from addresses.json."""
+    return json.loads((Path(talk) / "addresses.json").read_text())
+
+
 def attendee_pages(talk):
     """{language: Attendee page address} for every language of a talk, English first."""
-    return json.loads((Path(talk) / "attendee-pages.json").read_text())
+    return {lang: each["attendee page"] for lang, each in addresses(talk).items()}
 
 
 def languages(talk):
-    """Every language of a talk, English first, from attendee-pages.json."""
-    return list(attendee_pages(talk))
-
-
-def attendee_page(talk, lang):
-    """The address of a language's Attendee page, from the talk's attendee-pages.json."""
-    return attendee_pages(talk)[lang]
+    """Every language of a talk, English first, from addresses.json."""
+    return list(addresses(talk))
 
 
 def qr_picture(address):
@@ -116,61 +124,73 @@ def qr_picture(address):
     return buf.getvalue()
 
 
-def qr_text(data):
-    """What a picture (image bytes) decodes to as a QR code, or "" when it is not one."""
-    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    return cv2.QRCodeDetector().detectAndDecode(image)[0] if image is not None else ""
+def qr_codes(source, links):
+    """{picture name: bytes}: the Deck source's QR code placeholders, each made for its address in links."""
+    named = deck_text.named_pictures(source)
+    lacking = [picture for picture, _ in ADDRESS_SHAPES.values() if picture not in named]
+    if lacking:
+        raise ValueError(f"{source} lacks the QR code picture(s) named {', '.join(lacking)}")
+    return {named[picture]: qr_picture(links[key]) for key, (picture, _) in ADDRESS_SHAPES.items()}
 
 
-def attendee_page_qr(talk, lang):
-    """{picture name: bytes} replacing the closing slide's first QR code with one for the Attendee page."""
-    source = talk / "deck.pptx"
-    pictures = deck_text.last_slide_pictures(source)
-    first = next((name for name, data in pictures if qr_text(data)), None)
-    if first is None:
-        raise ValueError(f"{source}: the closing slide has no QR code to point at the Attendee page")
-    return {first: qr_picture(attendee_page(talk, lang))}
+def deck_translations(talk, lang):
+    """A language's translation file, checked to cover every English string of the Deck source."""
+    translations = json.loads((talk / "translations" / lang / "deck.json").read_text())
+    missing = [
+        (location, text)
+        for location, text, context in deck_text.read_runs(talk / "deck.pptx")
+        if deck_text.lookup(translations, text, context) is None
+    ]
+    if missing:
+        raise MissingTranslations(talk, lang, missing)
+    return translations
+
+
+def translate(root, translations):
+    """Translate every text run under root, in place."""
+    for t, context in deck_text.runs(root):
+        t.text = deck_text.lookup(translations, t.text, context)
 
 
 def build(talk, lang, out):
     talk, out = Path(talk), Path(out)
     source = talk / "deck.pptx"
     deck = out / f"{talk.name}.pptx"
+    links = addresses(talk)[lang]
+    printed = {box: links[key] for key, (_, box) in ADDRESS_SHAPES.items()}
+    pictures = qr_codes(source, links)
     if lang == "en":
-        qr = attendee_page_qr(talk, lang)
-        out.mkdir(parents=True, exist_ok=True)
-        deck_text.write_deck(source, deck, pictures=qr)
-        return deck
-    translations = json.loads((talk / "translations" / lang / "deck.json").read_text())
-    missing = [
-        (location, text)
-        for location, text, context in deck_text.read_runs(source)
-        if deck_text.lookup(translations, text, context) is None
-    ]
-    if missing:
-        raise MissingTranslations(talk, lang, missing)
-    pictures = replacement_pictures(talk, lang) | attendee_page_qr(talk, lang)
+        translations = None
+    else:
+        translations = deck_translations(talk, lang)
+        pictures = replacement_pictures(talk, lang) | pictures
     out.mkdir(parents=True, exist_ok=True)
+    found = set()
 
-    def translate(location, root):
-        for t, context in deck_text.runs(root):
-            t.text = deck_text.lookup(translations, t.text, context)
+    def rewrite(location, root):
+        if translations is not None:
+            translate(root, translations)
+        found.update(deck_text.set_named_text(root, printed))
 
-    deck_text.write_deck(source, deck, translate, pictures)
+    deck_text.write_deck(source, deck, rewrite, pictures)
+    if found != printed.keys():
+        deck.unlink()
+        raise ValueError(f"{source} lacks the text box(es) named {', '.join(sorted(printed.keys() - found))}")
     return deck
 
 
 def fingerprint(talk, lang):
     """A hash of every source a language's Deck is built from.
 
-    The English Deck source, the Attendee page address, and for other
+    The English Deck source, the addresses its QR codes open, and for other
     languages the translation file and replacement pictures. Bump
     FINGERPRINT_VERSION when the build itself changes what it makes.
     """
     talk = Path(talk)
     sources = [("version", FINGERPRINT_VERSION.encode()),
-               ("deck.pptx", (talk / "deck.pptx").read_bytes()),
-               ("attendee page", attendee_page(talk, lang).encode())]
+               ("deck.pptx", (talk / "deck.pptx").read_bytes())]
+    links = addresses(talk)[lang]
+    sources += [(key, links[key].encode()) for key in ADDRESS_SHAPES]
     if lang != "en":
         sources.append(("deck.json", (talk / "translations" / lang / "deck.json").read_bytes()))
         sources += [(f"pictures/{name}", data) for name, data in picture_files(talk, lang).items()]
@@ -210,11 +230,6 @@ def check_pdf(talk, lang):
     return pdf
 
 
-def closing_qr_addresses(deck):
-    """The addresses the QR codes on a built Deck's closing slide open, in shape order."""
-    return [text for text in (qr_text(data) for _, data in deck_text.last_slide_pictures(deck)) if text]
-
-
 def attendee_page_links(talk, lang):
     """Each language of the talk as {code, address, href}, href relative to lang's Attendee page."""
     pages = attendee_pages(talk)
@@ -232,7 +247,7 @@ def build_outputs(talk, lang, out):
 
     <talk>.pptx, the full <talk>.pdf, the light <talk>-web.pdf and
     index.html, the Attendee page, whose prompts and exercise come from the
-    built Deck and whose GhosType link is the closing slide's second QR code.
+    built Deck and whose GhosType and Walkthrough links from addresses.json.
     """
     talk, out = Path(talk), Path(out)
     pdf = check_pdf(talk, lang)
@@ -245,17 +260,15 @@ def build_outputs(talk, lang, out):
         check=True, stdout=subprocess.DEVNULL,
     )
     instructions, exercise_prompt = page.exercise(deck)
-    address = attendee_page(talk, lang)
-    ghostype = [a for a in closing_qr_addresses(deck) if a != address]
-    if len(ghostype) != 1:
-        raise ValueError(f"{deck}: expected the GhosType QR code beside the Attendee page's on the closing slide")
+    links = addresses(talk)[lang]
     page.render(talk, lang, out, {
-        "address": address,
+        "address": links["attendee page"],
         "languages": attendee_page_links(talk, lang),
         "steps": page.steps(deck),
         "exercise": instructions,
         "exercise_prompt": exercise_prompt,
-        "ghostype": ghostype[0],
+        "ghostype": links["ghostype"],
+        "walkthrough": links["walkthrough"],
         "files": {"web": web.name, "pptx": deck.name, "pdf": pdf.name},
     })
     return out

@@ -4,7 +4,9 @@
     Deck, so they always read like the slides. Language names are written in
     their own language and are not translated. -#}
 {%- set language_names = {"en": "English", "fr": "Français"} -%}
-{%- set shortcuts = [_("/explore"), _("/clarify"), _("/define"), _("/compare"), _("/plan"), _("/verify")] -%}
+{#- The Triggers of GhosType's Default quickprompts, in step order. Every
+    install has them, in English, so they are not translated. -#}
+{%- set shortcuts = ["/s1-explore", "/s2-clarify", "/s3-define", "/s4-solutions", "/s5-plan", "/s6-implement"] -%}
 {#- What each step's skill does and hands the AI, in step order. The step
     names come from the built Deck, like everywhere else on the page. -#}
 {%- set skill_steps = [
@@ -55,6 +57,7 @@
   td,th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
   th{font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
   code{background:#ece6da;padding:2px 7px;border-radius:5px;font:14px ui-monospace,Menlo,Consolas,monospace;color:var(--accent)}
+  #ghostype code{white-space:nowrap}
   pre{background:#1a2744;color:#e9edf5;padding:18px 20px;border-radius:10px;overflow:auto;white-space:pre-wrap;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace}
   footer{margin-top:56px;color:var(--mut);font-size:.92rem;border-top:1px solid var(--line);padding-top:20px}
   a{color:var(--accent)}
@@ -111,20 +114,25 @@
 {{ exercise_prompt }}</pre>
   <button type="button" class="copy" data-copy="exercise-template">{{ _("Copy") }}</button>
 
-  <h2 id="ghostype">{{ _("One shortcut per step with GhosType") }}</h2>
-  <p>{{ _("GhosType is a free Chrome extension that types a saved prompt into ChatGPT when you type its shortcut.") }}</p>
+  <section id="ghostype">
+  <h2>{{ _("One shortcut per step with GhosType") }}</h2>
+  <p>{{ _("GhosType is a free Chrome extension with the six steps built in: type a step's shortcut in ChatGPT and it turns into the full prompt. Nothing to set up.") }}</p>
   <a class="cta" href="{{ ghostype }}">{{ _("Install GhosType from the Chrome Web Store") }}</a>
   <ol>
-    <li>{{ _("Install it, then open ChatGPT in Chrome.") }}</li>
-    <li>{{ _("Click the GhosType icon, or press <code>Cmd</code> + <code>.</code> (<code>Ctrl</code> + <code>.</code> on Windows), and add a QuickPrompt: paste a prompt from above and give it the shortcut below.") }}</li>
-    <li>{{ _("In ChatGPT, type the shortcut: it turns into the prompt. <code>Cmd</code> + <code>Z</code> (<code>Ctrl</code> + <code>Z</code>) undoes it.") }}</li>
+    <li id="ghostype-step-1">{{ _("Install it.") }}</li>
+    <li id="ghostype-step-2">{{ _("Open ChatGPT in Chrome, on any plan, including Free.") }}</li>
+    <li id="ghostype-step-3">{{ _("Write your request, then type <code>/s2-clarify</code>: ChatGPT asks you its questions before it starts.") }}</li>
   </ol>
   <table>
-    <tr><th>{{ _("Step") }}</th><th>{{ _("Suggested shortcut") }}</th></tr>
+    <tr><th>{{ _("Step") }}</th><th>{{ _("Shortcut") }}</th></tr>
   {%- for number, name, prompt in steps %}
     <tr><td>{{ number }} · {{ name }}</td><td><code id="shortcut-{{ number }}">{{ shortcuts[number - 1] }}</code></td></tr>
   {%- endfor %}
   </table>
+  <p>{{ _("The prompts are in English, and ChatGPT answers in the language you write in.") }}</p>
+  {#- The Walkthrough on docs.ghostype.ca, in the page's language. #}
+  <a class="cta alt" href="{{ walkthrough }}">{{ _("See the six steps on a real task") }}</a>
+  </section>
 
   <h2 id="slides">{{ _("The slides") }}</h2>
   <p>{{ _("Every slide of the talk. The PowerPoint file also holds the full speaker notes.") }}</p>

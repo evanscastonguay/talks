@@ -6,7 +6,7 @@ Usage:
 
 build writes each language's output folder (see build.py: the Attendee page
 index.html, the PPTX, the full PDF and the light PDF) at the path of that
-language's Attendee page address, from talks/<talk>/attendee-pages.json,
+language's Attendee page address, from talks/<talk>/addresses.json,
 under the site's address, the folder every Attendee page address shares: so
 https://evanscastonguay.github.io/talks/fr/ is <site>/fr/. The site root
 gets an index.html that redirects to the first talk's English page, and the
@@ -53,8 +53,8 @@ REDIRECT = """<!DOCTYPE html>
 
 
 def talks(folder):
-    """Every talk folder: those with an attendee-pages.json."""
-    return sorted(p.parent for p in Path(folder).glob("*/attendee-pages.json"))
+    """Every talk folder: those with an addresses.json."""
+    return sorted(p.parent for p in Path(folder).glob("*/addresses.json"))
 
 
 def site_address(talks_folder=TALKS):
@@ -62,7 +62,7 @@ def site_address(talks_folder=TALKS):
 
     Each Attendee page is a folder of the site, so the site is the folder their
     addresses share, for example .../talks/ for .../talks/en/ and
-    .../talks/fr/. attendee-pages.json is the only place it is written.
+    .../talks/fr/. addresses.json is the only place it is written.
     """
     parents = [urljoin(address, "..")
                for talk in talks(talks_folder) for address in build.attendee_pages(talk).values()]

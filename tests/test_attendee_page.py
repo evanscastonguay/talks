@@ -1,18 +1,22 @@
 """The Attendee page each language's output folder gets, read from the built files."""
 import html
+import json
 import re
 import shutil
 from html.parser import HTMLParser
 
 import pytest
 from conftest import ROOT, deck_text
-from test_build_qr import GHOSTYPE
+from test_build_qr import GHOSTYPE, WALKTHROUGHS
 
 import build
 import page as page_module
 
 TALK = ROOT / "talks" / "solving-problems-with-an-ai-agent"
 LANGUAGES = ["en", "fr"]
+# The Triggers of GhosType's Default quickprompts, one per step, in step order
+# (ghostype-chrome src/templates/default-quickprompts.json). Every install has them.
+DEFAULT_TRIGGERS = ["/s1-explore", "/s2-clarify", "/s3-define", "/s4-solutions", "/s5-plan", "/s6-implement"]
 
 # The six prompts of the French deck as presented on 2026-12-01 (slides 21, 23 and 24).
 PRESENTED_FR_PROMPTS = [
@@ -157,13 +161,31 @@ def test_the_french_exercise_has_the_french_decks_exact_wording(built):
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_ghostype_installs_from_the_closing_slides_listing_with_a_shortcut_per_step(built, lang):
+def test_ghostype_installs_from_the_listing_with_its_default_quickprompt_per_step(built, lang):
     p = page(built, lang)
 
     assert GHOSTYPE in p.links
-    shortcuts = [p.by_id[f"shortcut-{n}"] for n in range(1, 7)]
-    assert all(s.startswith("/") and " " not in s for s in shortcuts)
-    assert len(set(shortcuts)) == 6
+    assert [p.by_id[f"shortcut-{n}"] for n in range(1, 7)] == DEFAULT_TRIGGERS
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_ghostype_needs_no_setup_three_steps_ending_with_s2_clarify(built, lang):
+    p = page(built, lang)
+
+    steps = [p.by_id[f"ghostype-step-{n}"] for n in range(1, 4)]
+
+    assert "ghostype-step-4" not in p.by_id
+    assert "/s2-clarify" in steps[2]
+    # Nothing to add by hand: the six quickprompts come with the extension.
+    assert "quickprompt" not in p.by_id["ghostype"].lower()
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_ghostype_links_to_the_walkthrough_in_the_pages_language(built, lang):
+    links = page(built, lang).links
+
+    assert WALKTHROUGHS[lang] in links
+    assert all(other not in links for code, other in WALKTHROUGHS.items() if code != lang)
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
@@ -237,3 +259,31 @@ def test_a_changed_page_string_stops_the_french_build_and_is_named(tmp_path):
     assert not (tmp_path / "fr").exists()
     # English needs no translation file.
     assert (build.build_outputs(talk, "en", tmp_path / "en") / "index.html").is_file()
+
+
+def test_the_ghostype_install_link_comes_from_the_addresses_file(tmp_path):
+    talk = shutil.copytree(TALK, tmp_path / TALK.name)
+    addresses = json.loads((talk / "addresses.json").read_text())
+    addresses["fr"]["ghostype"] = "https://example.org/ghostype-fr"
+    (talk / "addresses.json").write_text(json.dumps(addresses))
+
+    out = build.build_outputs(talk, "fr", tmp_path / "fr")
+
+    links = Page((out / "index.html").read_text()).links
+    assert "https://example.org/ghostype-fr" in links
+    assert GHOSTYPE not in links
+
+
+def test_the_walkthrough_link_comes_from_the_addresses_file(tmp_path):
+    talk = shutil.copytree(TALK, tmp_path / TALK.name)
+    addresses = json.loads((talk / "addresses.json").read_text())
+    addresses["fr"]["walkthrough"] = "https://example.org/walkthrough-fr"
+    (talk / "addresses.json").write_text(json.dumps(addresses))
+    # The Walkthrough address is a PDF source (its QR code): stand in for the re-export.
+    build.record_fingerprint(build.pdf_path(talk, "fr"), build.fingerprint(talk, "fr"))
+
+    out = build.build_outputs(talk, "fr", tmp_path / "fr")
+
+    links = Page((out / "index.html").read_text()).links
+    assert "https://example.org/walkthrough-fr" in links
+    assert WALKTHROUGHS["fr"] not in links
