@@ -38,8 +38,8 @@ def copy(site, tmp_path):
 
 
 def test_each_language_is_published_at_its_attendee_page_address(site):
-    assert urlparse(build.attendee_page(TALK, "en")).path == "/talks/en/"
-    assert urlparse(build.attendee_page(TALK, "fr")).path == "/talks/fr/"
+    assert urlparse(build.attendee_pages(TALK)["en"]).path == "/talks/en/"
+    assert urlparse(build.attendee_pages(TALK)["fr"]).path == "/talks/fr/"
     for lang in ("en", "fr"):
         assert sorted(f.name for f in (site / lang).iterdir()) == sorted(NAMES)
 

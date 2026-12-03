@@ -6,6 +6,8 @@
 
 **Attendee page**: the web page a Deck's title-slide QR code opens, one per language. It gives the step prompts, the GhosType Triggers that come preinstalled for each step, the slides and the full skills.
 
+**Trigger**: the short name typed in ChatGPT, for example `/s2-clarify`, that GhosType turns into a full request. Each of GhosType's six Default quickprompts has one, `/s1-explore` to `/s6-implement`.
+
 **Walkthrough**: the page on docs.ghostype.ca, one per language, showing one real ChatGPT conversation that applies GhosType's six Default quickprompts to one task. A Deck's closing-slide QR code opens it.
 
 **Addresses file**: `talks/<talk>/addresses.json`, each language's Attendee page, Walkthrough and GhosType listing addresses. It also lists the talk's languages, and the build makes the Deck's QR codes from it.
