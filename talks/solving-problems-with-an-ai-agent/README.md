@@ -4,7 +4,7 @@ A talk (about 60 minutes, 32 slides) by Evans Castonguay for Master's students i
 
 ## Slides and Attendee pages
 
-Each language has an Attendee page, which the closing slide's first QR code opens, with the slides to view or download:
+Each language has an Attendee page, which the title slide's QR code opens, with the slides to view or download:
 
 - English: https://evanscastonguay.github.io/talks/en/ ([light PDF](https://evanscastonguay.github.io/talks/en/solving-problems-with-an-ai-agent-web.pdf), [PowerPoint](https://evanscastonguay.github.io/talks/en/solving-problems-with-an-ai-agent.pptx), [PDF](https://evanscastonguay.github.io/talks/en/solving-problems-with-an-ai-agent.pdf))
 - French: https://evanscastonguay.github.io/talks/fr/ ([light PDF](https://evanscastonguay.github.io/talks/fr/solving-problems-with-an-ai-agent-web.pdf), [PowerPoint](https://evanscastonguay.github.io/talks/fr/solving-problems-with-an-ai-agent.pptx), [PDF](https://evanscastonguay.github.io/talks/fr/solving-problems-with-an-ai-agent.pdf))
@@ -13,7 +13,7 @@ The [latest release](https://github.com/evanscastonguay/talks/releases/latest) h
 
 ## Sources
 
-This folder holds the English sources: the Deck source [deck.pptx](deck.pptx) (with the full speaker script in the notes), the Attendee page template [page.html](page.html), the [translations/](translations/) for each other language, the Attendee page addresses [attendee-pages.json](attendee-pages.json) and each language's full PDF in [pdf/](pdf/), exported by PowerPoint. See [TRANSLATING.md](../../TRANSLATING.md).
+This folder holds the English sources: the Deck source [deck.pptx](deck.pptx) (with the full speaker script in the notes), the Attendee page template [page.html](page.html), the [translations/](translations/) for each other language, the addresses [addresses.json](addresses.json) and each language's full PDF in [pdf/](pdf/), exported by PowerPoint. See [TRANSLATING.md](../../TRANSLATING.md).
 
 A change on `main` to the Deck source, a Deck translation file, a picture, the addresses or a full PDF publishes a new release (`.github/workflows/release-slides.yml`); every change rebuilds the Attendee pages (`.github/workflows/pages.yml`).
 
@@ -23,12 +23,14 @@ A change on `main` to the Deck source, a Deck translation file, a picture, the a
 2. **How ChatGPT works**: training data, how it is built (read, imitate, practise), training vs inference, memory vs tools.
 3. **Using it well**: the paradox, the context bridge, the smart-intern mental model, and the six steps applied to a finance example (Q3 budget variances), with an in-room exercise.
 
-## Links on the last slide
+## QR codes
 
-The two QR codes on the closing slide open:
+Each Deck has two QR codes, each with its address printed below it:
 
-- the Attendee page in the Deck's language (above); the French deck as presented on 2026-12-01 opened the skills, https://github.com/evanscastonguay/skills, which still works
-- the GhosType QuickPrompts Chrome extension: https://chromewebstore.google.com/detail/ghostype-quickprompts-for/oigaibkppeamhdagigbnleokjolbdmfa
+- on the title slide, the Attendee page in the Deck's language (above);
+- on the closing slide, the Walkthrough in the Deck's language: https://docs.ghostype.ca/example (English), https://docs.ghostype.ca/exemple (French), a real ChatGPT conversation through the six steps with the GhosType QuickPrompts Chrome extension.
+
+The French deck as presented on 2026-12-01 had both on its closing slide instead: the skills, https://github.com/evanscastonguay/skills, which still works, and the extension's Chrome Web Store listing, https://chromewebstore.google.com/detail/ghostype-quickprompts-for/oigaibkppeamhdagigbnleokjolbdmfa.
 
 ## Notes
 

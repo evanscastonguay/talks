@@ -17,7 +17,7 @@ Fails, naming the problem, as build.py does (a missing translation, a stale
 full PDF).
 
 notes prints the release's notes (Markdown) for the files of one commit:
-each language's files and its Attendee page, from attendee-pages.json.
+each language's files and its Attendee page, from addresses.json.
 """
 import argparse
 import shutil

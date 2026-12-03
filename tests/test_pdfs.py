@@ -12,7 +12,7 @@ import pymupdf
 import pytest
 from conftest import FIXTURES, ROOT
 from test_build_deck import edit_english
-from test_build_qr import ATTENDEE_PAGES, GHOSTYPE
+from test_build_qr import ATTENDEE_PAGES, WALKTHROUGHS
 
 import build
 
@@ -57,12 +57,12 @@ def test_a_changed_english_string_makes_every_pdf_stale_and_names_the_command(tm
         assert f"pdf/{lang}/" in str(error.value)
 
 
-def test_every_french_page_looks_like_todays_french_pdf():
+def test_every_french_page_but_the_title_and_closing_looks_like_todays_french_pdf():
     built = pymupdf.open(TALK / "pdf" / "fr" / f"{TALK.name}.pdf")
     presented = pymupdf.open(PRESENTED_FR_PDF)
 
     assert len(built) == len(presented) == 32
-    for number in range(32):
+    for number in range(1, 31):  # the title and closing pages have the new QR codes
         a, b = page_pixels(built, number, 1376), page_pixels(presented, number, 1376)
         assert a.shape == b.shape
         difference = np.abs(a.astype(int) - b.astype(int)).mean()
@@ -70,10 +70,11 @@ def test_every_french_page_looks_like_todays_french_pdf():
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)
-def test_the_closing_page_opens_the_attendee_page_then_ghostype(lang):
+def test_the_title_page_opens_the_attendee_page_and_the_closing_page_the_walkthrough(lang):
     doc = pymupdf.open(TALK / "pdf" / lang / f"{TALK.name}.pdf")
 
-    assert qr_codes_left_to_right(page_pixels(doc, len(doc) - 1, 2752)) == [ATTENDEE_PAGES[lang], GHOSTYPE]
+    assert qr_codes_left_to_right(page_pixels(doc, 0, 2752)) == [ATTENDEE_PAGES[lang]]
+    assert qr_codes_left_to_right(page_pixels(doc, len(doc) - 1, 2752)) == [WALKTHROUGHS[lang]]
 
 
 @pytest.mark.parametrize("lang", LANGUAGES)

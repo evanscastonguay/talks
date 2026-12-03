@@ -14,6 +14,7 @@ when one English run needs different translations in different places: its
 keys are the English paragraphs that contain the run (line breaks as "\\n"),
 and every paragraph the run appears in must be listed.
 """
+import copy
 import json
 import posixpath
 import zipfile
@@ -106,17 +107,51 @@ def pictures(path):
         return {Path(n).name for n in zf.namelist() if n.startswith("ppt/media/")}
 
 
-def last_slide_pictures(path):
-    """The last slide's pictures in shape order, as (picture name, bytes)."""
+def named_pictures(path):
+    """{shape name: picture name} for every picture shape on the slides, the picture as in pictures()."""
     with zipfile.ZipFile(path) as zf:
-        slide = [part for location, part in text_parts(zf) if not location.endswith("notes")][-1]
-        rels = _rels(zf, slide)
-        out = []
-        for blip in etree.fromstring(zf.read(slide)).iter(f"{{{DRAWINGML}}}blip"):
-            target = rels.get(blip.get(f"{{{RELATIONSHIPS}}}embed"), (None, None))[1]
-            if target and target.startswith("ppt/media/"):
-                out.append((Path(target).name, zf.read(target)))
+        out = {}
+        for location, part in text_parts(zf):
+            if location.endswith("notes"):
+                continue
+            rels = _rels(zf, part)
+            for pic in etree.fromstring(zf.read(part)).iter(f"{{{PRESENTATIONML}}}pic"):
+                name = pic.find(f".//{{{PRESENTATIONML}}}cNvPr").get("name")
+                blip = pic.find(f".//{{{DRAWINGML}}}blip")
+                target = rels.get(blip.get(f"{{{RELATIONSHIPS}}}embed"), (None, None))[1] if blip is not None else None
+                if target and target.startswith("ppt/media/"):
+                    out[name] = Path(target).name
         return out
+
+
+def set_named_text(root, texts):
+    """Write texts[shape name] as the only run of the first paragraph of each named text box in root.
+
+    The run takes the paragraph's end-of-paragraph format, so an empty text
+    box in the Deck source sets how the text looks. Returns the names found.
+    """
+    found = set()
+    for sp in root.iter(f"{{{PRESENTATIONML}}}sp"):
+        name = sp.find(f".//{{{PRESENTATIONML}}}cNvPr").get("name")
+        p = sp.find(f".//{{{DRAWINGML}}}p")
+        if name not in texts or p is None:
+            continue
+        end = p.find(f"{{{DRAWINGML}}}endParaRPr")
+        for child in list(p):
+            if etree.QName(child).localname in ("r", "br", "fld"):
+                p.remove(child)
+        r = etree.Element(f"{{{DRAWINGML}}}r")
+        rpr = etree.SubElement(r, f"{{{DRAWINGML}}}rPr")
+        if end is not None:
+            rpr.attrib.update(end.attrib)
+            rpr.extend(copy.deepcopy(child) for child in end)
+        etree.SubElement(r, f"{{{DRAWINGML}}}t").text = texts[name]
+        if end is not None:
+            end.addprevious(r)
+        else:
+            p.append(r)
+        found.add(name)
+    return found
 
 
 def write_deck(src, dst, rewrite=None, pictures=None):
