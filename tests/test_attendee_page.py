@@ -7,14 +7,14 @@ from html.parser import HTMLParser
 
 import pytest
 from conftest import ROOT, deck_text
-from test_build_qr import GHOSTYPE
+from test_build_qr import GHOSTYPE, WALKTHROUGHS
 
 import build
 import page as page_module
 
 TALK = ROOT / "talks" / "solving-problems-with-an-ai-agent"
 LANGUAGES = ["en", "fr"]
-# The Triggers of Ghostype's Default quickprompts, one per step, in step order
+# The Triggers of GhosType's Default quickprompts, one per step, in step order
 # (ghostype-chrome src/templates/default-quickprompts.json). Every install has them.
 DEFAULT_TRIGGERS = ["/s1-explore", "/s2-clarify", "/s3-define", "/s4-solutions", "/s5-plan", "/s6-implement"]
 
@@ -180,10 +180,6 @@ def test_ghostype_needs_no_setup_three_steps_ending_with_s2_clarify(built, lang)
     assert "quickprompt" not in p.by_id["ghostype"].lower()
 
 
-# The Walkthrough on docs.ghostype.ca in each language: the six steps on one real task.
-WALKTHROUGHS = {"en": "https://docs.ghostype.ca/example", "fr": "https://docs.ghostype.ca/exemple"}
-
-
 @pytest.mark.parametrize("lang", LANGUAGES)
 def test_ghostype_links_to_the_walkthrough_in_the_pages_language(built, lang):
     links = page(built, lang).links
@@ -276,3 +272,18 @@ def test_the_ghostype_install_link_comes_from_the_addresses_file(tmp_path):
     links = Page((out / "index.html").read_text()).links
     assert "https://example.org/ghostype-fr" in links
     assert GHOSTYPE not in links
+
+
+def test_the_walkthrough_link_comes_from_the_addresses_file(tmp_path):
+    talk = shutil.copytree(TALK, tmp_path / TALK.name)
+    addresses = json.loads((talk / "addresses.json").read_text())
+    addresses["fr"]["walkthrough"] = "https://example.org/walkthrough-fr"
+    (talk / "addresses.json").write_text(json.dumps(addresses))
+    # The Walkthrough address is a PDF source (its QR code): stand in for the re-export.
+    build.record_fingerprint(build.pdf_path(talk, "fr"), build.fingerprint(talk, "fr"))
+
+    out = build.build_outputs(talk, "fr", tmp_path / "fr")
+
+    links = Page((out / "index.html").read_text()).links
+    assert "https://example.org/walkthrough-fr" in links
+    assert WALKTHROUGHS["fr"] not in links

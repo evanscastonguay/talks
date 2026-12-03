@@ -17,7 +17,7 @@ every language:
   build makes the Deck's two QR codes from that language's addresses and
   prints each address in the empty text box below its QR code: the title
   slide's opens the Attendee page, the closing slide's the Walkthrough. The
-  Deck source marks them by shape name (QR_CODES, PRINTED_ADDRESSES); its own
+  Deck source marks them by shape name (ADDRESS_SHAPES); its own
   QR code pictures are placeholders that open no address.
 - <talk>.pdf: the committed full PDF.
 - <talk>-web.pdf: a light copy of it for phones.
@@ -53,11 +53,12 @@ import page
 
 # Today's QR code style: navy on white, error level M, 24 px modules, 4-module border.
 QR_STYLE = {"scale": 24, "border": 4, "dark": "#10233F", "light": "#FFFFFF"}
-# The Deck source's shapes the build fills in, by shape name: each QR code
-# picture and the text box printing its address, with the key of the address
-# in addresses.json.
-QR_CODES = {"Attendee page QR code": "attendee page", "Walkthrough QR code": "walkthrough"}
-PRINTED_ADDRESSES = {"Attendee page address": "attendee page", "Walkthrough address": "walkthrough"}
+# The Deck source's shapes the build fills in: for each address's key in
+# addresses.json, the name of its QR code picture and of the text box printing it.
+ADDRESS_SHAPES = {
+    "attendee page": ("Attendee page QR code", "Attendee page address"),
+    "walkthrough": ("Walkthrough QR code", "Walkthrough address"),
+}
 # Part of every full PDF's fingerprint. Bump it with any change to how the
 # PPTX is built (this file, deck_text.py, QR_STYLE), so every committed PDF
 # goes stale and is exported again (see TRANSLATING.md, "The PDFs").
@@ -101,29 +102,19 @@ def replacement_pictures(talk, lang):
     return replacements
 
 
-def all_addresses(talk):
+def addresses(talk):
     """{language: {"attendee page", "walkthrough", "ghostype": address}}, English first, from addresses.json."""
     return json.loads((Path(talk) / "addresses.json").read_text())
 
 
-def addresses(talk, lang):
-    """A language's addresses: {"attendee page", "walkthrough", "ghostype": address}."""
-    return all_addresses(talk)[lang]
-
-
 def attendee_pages(talk):
     """{language: Attendee page address} for every language of a talk, English first."""
-    return {lang: each["attendee page"] for lang, each in all_addresses(talk).items()}
+    return {lang: each["attendee page"] for lang, each in addresses(talk).items()}
 
 
 def languages(talk):
     """Every language of a talk, English first, from addresses.json."""
-    return list(all_addresses(talk))
-
-
-def attendee_page(talk, lang):
-    """The address of a language's Attendee page, from the talk's addresses.json."""
-    return addresses(talk, lang)["attendee page"]
+    return list(addresses(talk))
 
 
 def qr_picture(address):
@@ -133,40 +124,52 @@ def qr_picture(address):
     return buf.getvalue()
 
 
-def qr_codes(talk, lang):
-    """{picture name: bytes}: the Deck source's QR code placeholders, each made for its address."""
-    source = talk / "deck.pptx"
+def qr_codes(source, links):
+    """{picture name: bytes}: the Deck source's QR code placeholders, each made for its address in links."""
     named = deck_text.named_pictures(source)
-    lacking = [name for name in QR_CODES if name not in named]
+    lacking = [picture for picture, _ in ADDRESS_SHAPES.values() if picture not in named]
     if lacking:
         raise ValueError(f"{source} lacks the QR code picture(s) named {', '.join(lacking)}")
-    return {named[name]: qr_picture(addresses(talk, lang)[key]) for name, key in QR_CODES.items()}
+    return {named[picture]: qr_picture(links[key]) for key, (picture, _) in ADDRESS_SHAPES.items()}
+
+
+def deck_translations(talk, lang):
+    """A language's translation file, checked to cover every English string of the Deck source."""
+    translations = json.loads((talk / "translations" / lang / "deck.json").read_text())
+    missing = [
+        (location, text)
+        for location, text, context in deck_text.read_runs(talk / "deck.pptx")
+        if deck_text.lookup(translations, text, context) is None
+    ]
+    if missing:
+        raise MissingTranslations(talk, lang, missing)
+    return translations
+
+
+def translate(root, translations):
+    """Translate every text run under root, in place."""
+    for t, context in deck_text.runs(root):
+        t.text = deck_text.lookup(translations, t.text, context)
 
 
 def build(talk, lang, out):
     talk, out = Path(talk), Path(out)
     source = talk / "deck.pptx"
     deck = out / f"{talk.name}.pptx"
-    printed = {name: addresses(talk, lang)[key] for name, key in PRINTED_ADDRESSES.items()}
+    links = addresses(talk)[lang]
+    printed = {box: links[key] for key, (_, box) in ADDRESS_SHAPES.items()}
+    pictures = qr_codes(source, links)
     if lang == "en":
-        translations, pictures = None, qr_codes(talk, lang)
+        translations = None
     else:
-        translations = json.loads((talk / "translations" / lang / "deck.json").read_text())
-        missing = [
-            (location, text)
-            for location, text, context in deck_text.read_runs(source)
-            if deck_text.lookup(translations, text, context) is None
-        ]
-        if missing:
-            raise MissingTranslations(talk, lang, missing)
-        pictures = replacement_pictures(talk, lang) | qr_codes(talk, lang)
+        translations = deck_translations(talk, lang)
+        pictures = replacement_pictures(talk, lang) | pictures
     out.mkdir(parents=True, exist_ok=True)
     found = set()
 
     def rewrite(location, root):
         if translations is not None:
-            for t, context in deck_text.runs(root):
-                t.text = deck_text.lookup(translations, t.text, context)
+            translate(root, translations)
         found.update(deck_text.set_named_text(root, printed))
 
     deck_text.write_deck(source, deck, rewrite, pictures)
@@ -186,7 +189,8 @@ def fingerprint(talk, lang):
     talk = Path(talk)
     sources = [("version", FINGERPRINT_VERSION.encode()),
                ("deck.pptx", (talk / "deck.pptx").read_bytes())]
-    sources += [(key, addresses(talk, lang)[key].encode()) for key in QR_CODES.values()]
+    links = addresses(talk)[lang]
+    sources += [(key, links[key].encode()) for key in ADDRESS_SHAPES]
     if lang != "en":
         sources.append(("deck.json", (talk / "translations" / lang / "deck.json").read_bytes()))
         sources += [(f"pictures/{name}", data) for name, data in picture_files(talk, lang).items()]
@@ -256,7 +260,7 @@ def build_outputs(talk, lang, out):
         check=True, stdout=subprocess.DEVNULL,
     )
     instructions, exercise_prompt = page.exercise(deck)
-    links = addresses(talk, lang)
+    links = addresses(talk)[lang]
     page.render(talk, lang, out, {
         "address": links["attendee page"],
         "languages": attendee_page_links(talk, lang),
