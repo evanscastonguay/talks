@@ -1,0 +1,60 @@
+{
+  "en": {
+    "base_sha256": "7fb2e0bc6ba2199b63eec5a990271ab793208850981ca7972320ebc363783d05",
+    "base_source_fingerprint": "e8cc8404171249e6e1847a381e74b18b349bb976e6c66848886f87eec57b67e7",
+    "current_source_fingerprint": "b1d8a5e6a93caef62266b18909a3dd469c4016d938cce5a3343d72e0536ba178",
+    "result_sha256": "61ef9d3f4757b8c8f27e5b77838fa99a01376b81e968c4728999ea5b7dc69d04",
+    "added": [
+      {
+        "shape": "LinkedIn invitation",
+        "text": "Follow Evans on LinkedIn for practical ways to work with AI.",
+        "font": "Arial",
+        "points": 20.0,
+        "baseline": 450.9599609375,
+        "right": 593.911328125
+      },
+      {
+        "shape": "LinkedIn profile address",
+        "text": "linkedin.com/in/castonguay-evans-a1a2b6/",
+        "font": "Arial",
+        "points": 18.0,
+        "baseline": 486.50396484375,
+        "right": 406.008984375
+      }
+    ],
+    "unchanged_pages": 31,
+    "closing_identical_outside_y_points": [
+      425,
+      505
+    ]
+  },
+  "fr": {
+    "base_sha256": "d54213fe83082d818abe917ad6d0aca94cabacc8090915bd4f8d1c0bc577d88c",
+    "base_source_fingerprint": "8607125c9db5ac87b649f496fcd0dfb2e4f7d437057047dffb2998f5b327ae67",
+    "current_source_fingerprint": "bfb0fd623a785c91c14791d5a15ca2fe48c72462fb36533d6c028a5c52133b23",
+    "result_sha256": "d378567be67dfebe693394c4b972de19a4091d3d7a4ea9dda0ff591e3e9464bf",
+    "added": [
+      {
+        "shape": "LinkedIn invitation",
+        "text": "Suivez Evans sur LinkedIn pour des façons concrètes de travailler avec l’IA.",
+        "font": "Arial",
+        "points": 20.0,
+        "baseline": 450.9599609375,
+        "right": 736.255078125
+      },
+      {
+        "shape": "LinkedIn profile address",
+        "text": "linkedin.com/in/castonguay-evans-a1a2b6/",
+        "font": "Arial",
+        "points": 18.0,
+        "baseline": 486.50396484375,
+        "right": 406.008984375
+      }
+    ],
+    "unchanged_pages": 31,
+    "closing_identical_outside_y_points": [
+      425,
+      505
+    ]
+  }
+}

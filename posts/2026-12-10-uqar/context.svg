@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" role="img" aria-labelledby="title desc">
+  <title id="title">The missing piece is your context.</title>
+  <desc id="desc">An illustrative supplier comparison shows three parts of an AI brief: goal, constraints and success. Then ask what needs clarification and check the result.</desc>
+  <rect width="1080" height="1350" fill="#F7F3EB"/>
+  <path d="M0 0H1080V14H0Z" fill="#D77A44"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#173E3C">
+    <text x="72" y="78" font-size="25" font-weight="700" letter-spacing="3">WORKING WITH AI</text>
+    <text x="68" y="180" font-size="78" font-weight="700" letter-spacing="-3">The missing piece</text>
+    <text x="68" y="264" font-size="78" font-weight="700" letter-spacing="-3">is your context.</text>
+    <rect x="72" y="295" width="106" height="7" rx="3.5" fill="#D77A44"/>
+    <text x="72" y="358" font-size="33">Give AI a brief it can work from.</text>
+
+    <text x="72" y="426" font-size="23" font-weight="700" letter-spacing="2">EXAMPLE REQUEST</text>
+    <text x="72" y="474" font-size="38" font-weight="700">“Compare these supplier quotes.”</text>
+    <path d="M72 507H1008" stroke="#C5CDC5" stroke-width="2"/>
+
+    <path d="M95 558V909" stroke="#D77A44" stroke-width="3"/>
+    <circle cx="95" cy="558" r="22" fill="#D77A44"/>
+    <circle cx="95" cy="719" r="22" fill="#D77A44"/>
+    <circle cx="95" cy="880" r="22" fill="#D77A44"/>
+    <g font-size="23" font-weight="700" text-anchor="middle">
+      <text x="95" y="566">1</text><text x="95" y="727">2</text><text x="95" y="888">3</text>
+    </g>
+    <g font-size="25" font-weight="700" letter-spacing="1.7">
+      <text x="144" y="566">GOAL</text><text x="144" y="727">CONSTRAINTS</text><text x="144" y="888">SUCCESS</text>
+    </g>
+    <g font-size="37" font-weight="700">
+      <text x="144" y="613">What result do you need?</text>
+      <text x="144" y="774">What limits must it respect?</text>
+      <text x="144" y="935">How will you check the result?</text>
+    </g>
+    <g font-size="33" fill="#3B5652">
+      <text x="144" y="659">Choose a supplier for our next event.</text>
+      <text x="144" y="820">Use only the three attached quotes.</text>
+      <text x="144" y="981">Verify costs and dates against the quotes.</text>
+    </g>
+
+    <rect x="56" y="1034" width="968" height="200" rx="20" fill="#173E3C"/>
+    <text x="88" y="1082" font-size="23" font-weight="700" letter-spacing="2" fill="#EDB68D">THEN ASK</text>
+    <g font-size="43" font-weight="700" fill="#FFFFFF">
+      <text x="88" y="1139">“Before you start, what do you</text>
+      <text x="88" y="1191">need to clarify?”</text>
+    </g>
+    <text x="72" y="1282" font-size="27" font-weight="700">Make the brief visible. Then check the result.</text>
+    <text x="72" y="1320" font-size="22" fill="#526661">Evans Castonguay</text>
+    <text x="1008" y="1320" font-size="21" text-anchor="end" fill="#526661">Illustrative example</text>
+  </g>
+</svg>

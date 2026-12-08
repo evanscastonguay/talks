@@ -7,8 +7,10 @@ http or https address outside the site (the site's own addresses are
 publish.py check's job), with a browser's user agent, since some sites turn
 scripts away. An answer, or 429 Too Many Requests, is live. 404, 410 or a
 name that does not resolve is broken at once. A server error, a refusal or a
-lost connection is tried again, and broken if it lasts. Exits 1, listing each
-broken link and the pages with it. The Pages workflow runs it.
+lost connection is tried again, and broken if it lasts. LinkedIn's HTTP 999
+bot refusal is restricted/unverified, not proof of a live or broken destination.
+Exits 1 if any link is broken, listing the pages with it. Restricted links are
+reported separately and do not fail the check. The Pages workflow runs it.
 """
 import argparse
 import socket
@@ -65,6 +67,7 @@ def fetch(url):
 
 def check(url, fetch=fetch, attempts=4, wait=5):
     """(verdict, reason) for one link, trying again while the answer may change."""
+    hostname = urlparse(url).hostname or ""
     for attempt in range(1, attempts + 1):
         try:
             status, error = fetch(url), None
@@ -72,6 +75,8 @@ def check(url, fetch=fetch, attempts=4, wait=5):
         except (URLError, OSError) as raised:
             status, error = None, raised
             reason = str(getattr(raised, "reason", raised))
+        if status == 999 and (hostname == "linkedin.com" or hostname.endswith(".linkedin.com")):
+            return "restricted", reason
         result = verdict(status, error)
         if result != "retry":
             return result, reason
@@ -86,15 +91,18 @@ def main(argv):
     parser.add_argument("--talks", type=Path, default=TALKS)
     args = parser.parse_args(argv)
     links = external_links(args.site, site_address(args.talks))
-    broken = 0
+    counts = {"live": 0, "restricted": 0, "broken": 0}
     for url, pages in links.items():
         result, reason = check(url)
+        counts[result] += 1
         print(f"{result}: {url} ({reason})")
         if result == "broken":
-            broken += 1
             print(f"  linked from {', '.join(pages)}")
-    print(f"{broken} broken link(s) to other sites." if broken else f"Every link to another site is live ({len(links)}).")
-    return 1 if broken else 0
+    print(
+        f"{counts['live']} live, {counts['restricted']} restricted/unverified, "
+        f"{counts['broken']} broken link(s) to other sites."
+    )
+    return 1 if counts["broken"] else 0
 
 
 if __name__ == "__main__":

@@ -55,6 +55,8 @@ def test_french_build_has_the_text_of_the_presented_french_deck_but_its_new_titl
         "Tous les forfaits ChatGPT, même gratuit.",
         WALKTHROUGHS["fr"],
         "Merci à C. Dufort, G. Ing, W. Bille, M.-M. Corrigan et G. Mathias",
+        "Suivez Evans sur LinkedIn pour des façons concrètes de travailler avec l’IA.",
+        "linkedin.com/in/castonguay-evans-a1a2b6/",
     ]
     # Its notes: the pitch and the live-demo script in place of the presented notes about
     # the two QR codes, then the presented thanks and conclusion.
@@ -100,3 +102,24 @@ def test_french_build_fails_and_names_a_changed_english_string(talk, tmp_path):
 
     assert "AI does not always learn from data" in str(error.value)
     assert not (tmp_path / "out" / "talk.pptx").exists()
+
+
+@pytest.mark.parametrize("lang, invitation", [
+    ("en", "Follow Evans on LinkedIn for practical ways to work with AI."),
+    ("fr", "Suivez Evans sur LinkedIn pour des façons concrètes de travailler avec l’IA."),
+])
+def test_closing_invites_readers_to_follow_evans_with_a_readable_clickable_profile(talk, tmp_path, lang, invitation):
+    out = build.build(talk, lang, tmp_path / lang)
+
+    closing = Presentation(out).slides[-1]
+    text = "\n".join(shape.text for shape in closing.shapes if shape.has_text_frame)
+    assert invitation in text
+    assert "linkedin.com/in/castonguay-evans-a1a2b6/" in text
+    linked_text = [
+        run.text
+        for shape in closing.shapes if shape.has_text_frame
+        for paragraph in shape.text_frame.paragraphs for run in paragraph.runs
+        if run.hyperlink.address == "https://www.linkedin.com/in/castonguay-evans-a1a2b6/"
+    ]
+    assert "Evans" in linked_text
+    assert "linkedin.com/in/castonguay-evans-a1a2b6/" in linked_text

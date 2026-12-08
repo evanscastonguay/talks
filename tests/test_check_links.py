@@ -1,6 +1,8 @@
 """The check of the built pages' links to other sites, without the network."""
 import socket
-from urllib.error import URLError
+from contextlib import nullcontext
+from types import SimpleNamespace
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -66,6 +68,66 @@ def test_not_found_is_broken_at_once():
 
     assert check_links.check("https://a.example/", fetch=fetch, attempts=3, wait=0) == ("broken", "404")
     assert len(fetch.asked) == 1
+
+
+@pytest.mark.parametrize("url", [
+    "https://www.linkedin.com/in/evanscastonguay/?trk=public_profile",
+    "https://linkedin.com/in/evanscastonguay/",
+    "https://ca.LinkedIn.com/in/evanscastonguay/",
+])
+def test_linkedin_bot_refusal_leaves_the_destination_unverified(url):
+    assert check_links.check(
+        url, fetch=answers(999), attempts=1, wait=0
+    ) == ("restricted", "999")
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.org/",
+    "https://linkedin.com.example.org/",
+    "https://notlinkedin.com/",
+    "https://example.org/?next=https://linkedin.com/",
+    "https://linkedin.com@example.org/",
+])
+def test_other_hosts_are_not_exempt_from_persistent_refusals(url):
+    assert check_links.check(url, fetch=answers(999, 999), attempts=2, wait=0) == ("broken", "999")
+
+
+@pytest.mark.parametrize("response,reason", [
+    (404, "404"), (410, "410"),
+    (URLError(socket.gaierror("name not known")), "name not known"),
+])
+def test_linkedin_missing_destinations_are_still_broken(response, reason):
+    assert check_links.check(
+        "https://www.linkedin.com/missing", fetch=answers(response), attempts=1, wait=0
+    ) == ("broken", reason)
+
+
+@pytest.mark.parametrize("other_status,exit_code,summary", [
+    (200, 0, "1 live, 1 restricted/unverified, 0 broken link(s) to other sites."),
+    (404, 1, "0 live, 1 restricted/unverified, 1 broken link(s) to other sites."),
+])
+def test_cli_reports_restricted_links_separately(
+    tmp_path, monkeypatch, capsys, other_status, exit_code, summary
+):
+    (tmp_path / "index.html").write_text(
+        '<a href="https://www.linkedin.com/in/evanscastonguay/">Profile</a>'
+        '<a href="https://example.org/">Other site</a>'
+    )
+
+    def urlopen(request, timeout):
+        if request.full_url == "https://www.linkedin.com/in/evanscastonguay/":
+            raise HTTPError(request.full_url, 999, "Request denied", {}, None)
+        return nullcontext(SimpleNamespace(status=other_status))
+
+    monkeypatch.setattr(check_links, "urlopen", urlopen)
+
+    assert check_links.main([str(tmp_path)]) == exit_code
+    output = capsys.readouterr().out
+    assert "restricted: https://www.linkedin.com/in/evanscastonguay/ (999)" in output
+    assert summary in output
+    if exit_code:
+        assert "broken: https://example.org/ (404)\n  linked from index.html" in output
+    assert "Every link to another site is live" not in output
 
 
 def test_the_links_checked_are_those_to_other_sites(tmp_path):
