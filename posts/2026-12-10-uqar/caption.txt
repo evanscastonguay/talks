@@ -1,0 +1,24 @@
+Thank you, Yan Castonguay, for inviting me to give a guest presentation to your innovation management class at Université du Québec à Rimouski (UQAR), and thank you to everyone who attended.
+
+One idea from the presentation you can try on your next task: make the context in your head visible to AI.
+
+“Compare these supplier quotes” leaves a lot unsaid. Add:
+
+→ Goal: choose a supplier for our next event.
+→ Constraints: use only the three attached quotes.
+→ Success: verify costs and dates against the quotes.
+
+Then ask: “Before you start, what do you need to clarify?”
+
+That question gives you a chance to resolve ambiguity before work begins. You still make the decision and check the result.
+
+To reuse prompts without retyping them, install GhosType for Chrome:
+https://chromewebstore.google.com/detail/ghostype-prompt-shortcuts/oigaibkppeamhdagigbnleokjolbdmfa
+
+Type a shortcut and press Tab to insert its saved prompt. GhosType now supports ChatGPT, Claude.ai (signed in), Gemini, Grok and muse.ai (enable it in the extension popup under Settings → Sites).
+
+Slides and prompts, freely accessible:
+English: https://evanscastonguay.github.io/talks/en/
+French: https://evanscastonguay.github.io/talks/fr/
+
+#GenerativeAI #AIAgents #Innovation
