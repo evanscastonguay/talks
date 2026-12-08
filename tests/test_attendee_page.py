@@ -287,3 +287,39 @@ def test_the_walkthrough_link_comes_from_the_addresses_file(tmp_path):
     links = Page((out / "index.html").read_text()).links
     assert "https://example.org/walkthrough-fr" in links
     assert WALKTHROUGHS["fr"] not in links
+
+
+@pytest.mark.parametrize("lang", LANGUAGES)
+def test_visitors_can_find_the_speaker_on_linkedin_near_the_introduction(built, lang):
+    raw = (built[lang] / "index.html").read_text()
+    introduction = raw.split('<h2 id="prompts">')[0]
+
+    assert '<a href="https://www.linkedin.com/in/castonguay-evans-a1a2b6/">Evans Castonguay</a>' in introduction
+
+
+@pytest.mark.parametrize(("lang", "invitation"), [
+    ("en", "Follow Evans on LinkedIn for practical ways to work with AI."),
+    ("fr", "Suivez Evans sur LinkedIn pour découvrir des façons concrètes de travailler avec l’IA."),
+])
+def test_visitors_can_follow_evans_after_using_the_resources(built, lang, invitation):
+    raw = (built[lang] / "index.html").read_text()
+    after_resources = raw.split('href="https://github.com/evanscastonguay/skills"')[-1]
+    closing = Page(after_resources)
+
+    assert invitation in closing.text
+    assert "https://www.linkedin.com/in/castonguay-evans-a1a2b6/" in closing.links
+
+
+@pytest.mark.parametrize(("lang", "muse_setup", "claude_setup"), [
+    ("en", "For muse.ai, enable the site in the extension popup under Settings → Sites.", "Sign in to use Claude."),
+    ("fr", "Pour muse.ai, activez le site dans la fenêtre de l’extension, sous Settings → Sites.", "Connectez-vous pour utiliser Claude."),
+])
+def test_ghostype_explains_supported_sites_and_required_setup(built, lang, muse_setup, claude_setup):
+    p = page(built, lang)
+    setup = p.by_id["ghostype"]
+
+    for site in ("ChatGPT", "Claude", "Gemini", "Grok", "muse.ai"):
+        assert site in setup
+    assert muse_setup in setup
+    assert claude_setup in setup
+    assert GHOSTYPE in p.links
