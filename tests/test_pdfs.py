@@ -96,3 +96,19 @@ def test_the_output_folder_is_not_built_from_a_stale_pdf(tmp_path):
 
     with pytest.raises(build.StalePdf):
         build.build_outputs(talk, "en", tmp_path / "out")
+
+
+@pytest.mark.parametrize("lang, invitation", [
+    ("en", "Follow Evans on LinkedIn for practical ways to work with AI."),
+    ("fr", "Suivez Evans sur LinkedIn pour des façons concrètes de travailler avec l’IA."),
+])
+def test_downloaded_pdfs_offer_a_readable_linkedin_invitation_and_clickable_destination(lang, invitation, tmp_path):
+    out = build.build_outputs(TALK, lang, tmp_path / lang)
+
+    for suffix in (".pdf", "-web.pdf"):
+        closing = pymupdf.open(out / f"{TALK.name}{suffix}")[-1]
+        assert invitation in closing.get_text()
+        assert "linkedin.com/in/castonguay-evans-a1a2b6/" in closing.get_text()
+        profile_links = [link for link in closing.get_links()
+                         if link.get("uri") == "https://www.linkedin.com/in/castonguay-evans-a1a2b6/"]
+        assert len(profile_links) == 2
